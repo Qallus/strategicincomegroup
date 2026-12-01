@@ -238,13 +238,14 @@ export async function PlannerGrid({
             <Link href={`/team/${p.slug}`} className="relative block aspect-[4/3] overflow-hidden bg-gradient-to-b from-muted to-background">
               {cutouts && PLANNER_CUTOUTS[p.slug] ? (
                 // The cutout is ~20% empty above the head and the figure is ~35% of the
-                // width: scale to 180% and lift it so the head sits near the top edge.
+                // width: scale to 171% (5% under the first cut, to match Mike's scale on the
+                // homepage) and lift it so the head sits just below the top edge.
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={PLANNER_CUTOUTS[p.slug]}
                   alt={p.name}
                   loading="lazy"
-                  className="absolute left-[-40%] top-[-63%] w-[180%] max-w-none origin-top transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="absolute left-[-35.5%] top-[-57%] w-[171%] max-w-none origin-top transition-transform duration-500 group-hover:scale-[1.03]"
                 />
               ) : p.photo ? (
                 // eslint-disable-next-line @next/next/no-img-element

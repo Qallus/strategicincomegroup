@@ -90,19 +90,22 @@ export function HomeSections({ posts }: { posts: Post[] }) {
 
       <Section>
         <div className="grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr]">
-          {/* Full-length cutout standing on the section's bottom edge (the negative
-              margin cancels the section's bottom padding), with a soft floor shadow. */}
-          <div className="relative order-last mx-auto -mb-16 flex w-full max-w-md justify-center self-end md:-mb-24 lg:order-none">
-            <div className="absolute inset-x-6 bottom-24 top-10 rounded-full bg-gradient-to-b from-brand-gold/20 to-transparent blur-3xl" aria-hidden />
-            <div className="absolute bottom-0 left-1/2 h-5 w-52 -translate-x-1/2 rounded-[50%] bg-black/25 blur-md dark:bg-black/60" aria-hidden />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/team/hero/mike-gauthier-tan-suit-cutout.webp"
-              alt="Mike Gauthier, CFP®"
-              width={427}
-              height={1203}
-              className="relative h-[460px] w-auto sm:h-[540px] lg:h-[620px]"
-            />
+          {/* Full-length cutout that steps past the section's bottom edge onto the next
+              section (the negative margin is the section's bottom padding plus the overlap;
+              z-10 keeps him in front of the next section). Sits toward the text on desktop. */}
+          <div className="relative z-10 order-last -mb-24 flex w-full justify-center self-end md:-mb-32 lg:order-none lg:justify-end lg:pr-4">
+            <div className="relative">
+              <div className="absolute -inset-x-16 bottom-28 top-10 rounded-full bg-gradient-to-b from-brand-gold/20 to-transparent blur-3xl" aria-hidden />
+              <div className="absolute -bottom-1 left-1/2 h-5 w-52 -translate-x-1/2 rounded-[50%] bg-black/25 blur-md dark:bg-black/60" aria-hidden />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/team/hero/mike-gauthier-tan-suit-cutout.webp"
+                alt="Mike Gauthier, CFP®"
+                width={427}
+                height={1203}
+                className="relative h-[480px] w-auto sm:h-[560px] lg:h-[640px]"
+              />
+            </div>
           </div>
           <div>
             <SectionHeading eyebrow="Meet our CEO" title="Mike Gauthier" description="Founder & CEO of Strategic Income Group" />
