@@ -17,8 +17,10 @@ export type Quote = {
   high: number;
   low: number;
   open: number;
-  /** Quote time from Finnhub (ISO). */
+  /** Quote time from the source (ISO). */
   asOf: string | null;
+  /** fund = an ETF tracking the market (Finnhub); spot = the asset's own price (CoinGecko, 24/7). */
+  kind?: "fund" | "spot";
 };
 
 export type MarketsResult =
@@ -99,29 +101,88 @@ export async function getQuotes(extra: string[] = []): Promise<MarketsResult> {
 }
 
 /**
- * The homepage market strip. Finnhub's free plan has no index, commodity or crypto
- * quotes, so each is shown through a widely held fund that tracks it (labelled as such).
+ * The homepage market strip. Finnhub's free plan has no index or commodity quotes, so those
+ * are shown through a widely held fund that tracks them, labelled "… ETF" with its ticker
+ * (the card shows the fund's share price, e.g. DIA ≈ $500, not the Dow's level). Bitcoin and
+ * Ethereum are real spot prices from CoinGecko's free API (24/7); if CoinGecko can't be
+ * reached they fall back to the IBIT / ETHA funds, labelled as funds.
  */
-export const PUBLIC_MARKETS = [
-  { symbol: "DIA", label: "Dow Jones" },
-  { symbol: "QQQ", label: "Nasdaq-100" },
-  { symbol: "SPY", label: "S&P 500" },
-  { symbol: "IWM", label: "Russell 2000" },
-  { symbol: "VTI", label: "Total US Market" },
-  { symbol: "EFA", label: "International" },
-  { symbol: "GLD", label: "Gold" },
-  { symbol: "SLV", label: "Silver" },
-  { symbol: "IBIT", label: "Bitcoin" },
-  { symbol: "ETHA", label: "Ethereum" },
-  { symbol: "USO", label: "Crude Oil" },
-  { symbol: "TLT", label: "20+ Yr Treasuries" },
-] as const;
+type PublicMarket = { symbol: string; label: string } | { crypto: string; symbol: string; label: string; fallback: { symbol: string; label: string } };
+
+export const PUBLIC_MARKETS: PublicMarket[] = [
+  { symbol: "DIA", label: "Dow Jones ETF" },
+  { symbol: "QQQ", label: "Nasdaq-100 ETF" },
+  { symbol: "SPY", label: "S&P 500 ETF" },
+  { symbol: "IWM", label: "Russell 2000 ETF" },
+  { symbol: "VTI", label: "Total US Market ETF" },
+  { symbol: "EFA", label: "International ETF" },
+  { symbol: "GLD", label: "Gold ETF" },
+  { symbol: "SLV", label: "Silver ETF" },
+  { crypto: "bitcoin", symbol: "BTC", label: "Bitcoin", fallback: { symbol: "IBIT", label: "Bitcoin ETF" } },
+  { crypto: "ethereum", symbol: "ETH", label: "Ethereum", fallback: { symbol: "ETHA", label: "Ethereum ETF" } },
+  { symbol: "USO", label: "Crude Oil ETF" },
+  { symbol: "TLT", label: "Treasury Bond ETF" },
+];
+
+const CRYPTO_TTL_MS = 60_000;
+let cryptoCache: { at: number; prices: Record<string, { usd?: number; usd_24h_change?: number; last_updated_at?: number }> } | null = null;
+
+/** Spot prices from CoinGecko's free public API (no key). One request for all coins, cached 60 s. */
+async function cryptoPrices(ids: string[]) {
+  if (cryptoCache && Date.now() - cryptoCache.at < CRYPTO_TTL_MS) return cryptoCache.prices;
+  const url = new URL("https://api.coingecko.com/api/v3/simple/price");
+  url.searchParams.set("ids", ids.join(","));
+  url.searchParams.set("vs_currencies", "usd");
+  url.searchParams.set("include_24hr_change", "true");
+  url.searchParams.set("include_last_updated_at", "true");
+  try {
+    const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000), cache: "no-store" });
+    if (!res.ok) throw new Error(`CoinGecko ${res.status}`);
+    cryptoCache = { at: Date.now(), prices: await res.json() };
+  } catch {
+    // Keep serving the last good prices (if any); the caller falls back to the funds otherwise.
+    if (cryptoCache) cryptoCache = { ...cryptoCache, at: Date.now() - CRYPTO_TTL_MS + 15_000 };
+  }
+  return cryptoCache?.prices ?? {};
+}
+
+function spotQuote(m: Extract<PublicMarket, { crypto: string }>, p: { usd?: number; usd_24h_change?: number; last_updated_at?: number } | undefined): Quote | null {
+  if (!p || typeof p.usd !== "number") return null;
+  const pct = typeof p.usd_24h_change === "number" ? p.usd_24h_change : 0;
+  const previous = p.usd / (1 + pct / 100);
+  return {
+    symbol: m.symbol,
+    label: m.label,
+    price: p.usd,
+    change: p.usd - previous,
+    changePercent: pct,
+    previousClose: previous,
+    high: 0,
+    low: 0,
+    open: 0,
+    asOf: p.last_updated_at ? new Date(p.last_updated_at * 1000).toISOString() : null,
+    kind: "spot",
+  };
+}
 
 export async function getPublicMarkets(): Promise<MarketsResult> {
   const open = isUsMarketOpen();
   const key = await finnhubKey();
   if (!key) return { configured: false, open, quotes: [] };
-  return quotesFor(PUBLIC_MARKETS.map((m) => ({ symbol: m.symbol, label: m.label })), key, open);
+
+  const cryptos = PUBLIC_MARKETS.filter((m): m is Extract<PublicMarket, { crypto: string }> => "crypto" in m);
+  const prices = await cryptoPrices(cryptos.map((m) => m.crypto));
+  const spot = new Map(cryptos.map((m) => [m.symbol, spotQuote(m, prices[m.crypto])]));
+
+  // Funds from Finnhub; a coin CoinGecko didn't price is fetched as its fund instead.
+  const funds = PUBLIC_MARKETS.flatMap((m) => ("crypto" in m ? (spot.get(m.symbol) ? [] : [m.fallback]) : [m]));
+  const fundResult = await quotesFor(funds, key, open);
+  const fundBySymbol = new Map(fundResult.quotes.map((q) => [q.symbol, { ...q, kind: "fund" as const }]));
+
+  const quotes = PUBLIC_MARKETS.map((m) => ("crypto" in m ? spot.get(m.symbol) ?? fundBySymbol.get(m.fallback.symbol) : fundBySymbol.get(m.symbol))).filter(
+    (q): q is Quote => Boolean(q),
+  );
+  return { configured: true, open, quotes, ...("error" in fundResult && fundResult.error ? { error: fundResult.error } : {}) };
 }
 
 async function quotesFor(wanted: { symbol: string; label: string }[], key: string, open: boolean): Promise<MarketsResult> {

@@ -73,8 +73,9 @@ export function MarketStrip() {
       </div>
 
       <p className="mx-auto w-full max-w-[1200px] px-4 pb-4 text-[11px] leading-relaxed text-muted-foreground sm:px-6 lg:px-8">
-        Shown through exchange-traded funds that track each index or asset (ticker on each card). Quotes may be delayed and are for information
-        only, not a recommendation to buy or sell.
+        Cards marked ETF show the share price of an exchange-traded fund that tracks that market (ticker on each card), not the index or
+        commodity&apos;s own level. Bitcoin and Ethereum are spot prices from CoinGecko with 24-hour change. Quotes may be delayed and are for
+        information only, not a recommendation to buy or sell.
       </p>
     </section>
   );
@@ -86,11 +87,14 @@ function MarketCard({ q, duplicate }: { q: Quote; duplicate?: boolean }) {
   return (
     <li
       aria-hidden={duplicate || undefined}
-      className={cn("sig-marquee-item mr-3 w-[208px] shrink-0 rounded-xl border bg-background px-4 py-3 shadow-sm", duplicate && "sig-marquee-dup")}
+      className={cn("sig-marquee-item mr-3 w-[224px] shrink-0 rounded-xl border bg-background px-4 py-3 shadow-sm", duplicate && "sig-marquee-dup")}
     >
       <div className="flex items-baseline justify-between gap-2">
         <p className="truncate text-sm font-semibold text-foreground">{q.label}</p>
-        <p className="text-[11px] font-medium tracking-wide text-muted-foreground">{q.symbol}</p>
+        <p className="shrink-0 text-[11px] font-medium tracking-wide text-muted-foreground" title={q.kind === "spot" ? "Spot price, 24-hour change" : "Exchange-traded fund ticker"}>
+          {q.symbol}
+          {q.kind === "spot" ? <span className="ml-1 font-normal">· 24h</span> : null}
+        </p>
       </div>
       <div className="mt-1.5 flex items-end justify-between gap-2">
         <p className="font-serif text-xl tabular-nums text-foreground">${price(q.price)}</p>
