@@ -12,6 +12,7 @@ import { dashboardNav, type NavEntry, type NavGroup, type NavLeaf } from "@/comp
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { ROLES, ROLE_LABELS } from "@/lib/rbac/roles";
 import { can } from "@/lib/rbac/permissions";
@@ -118,6 +119,7 @@ export function DashboardShell({ actionToken, children, profile }: DashboardShel
           </Button>
         </div>
 
+        <TooltipProvider delayDuration={100} skipDelayDuration={300}>
         <nav className="sidebar-scroll min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
           {visibleEntries.map((entry) =>
             entry.kind === "group" ? (
@@ -142,6 +144,7 @@ export function DashboardShell({ actionToken, children, profile }: DashboardShel
             ),
           )}
         </nav>
+        </TooltipProvider>
       </aside>
 
       <div className={`transition-all duration-200 ${collapsed ? "lg:pl-16" : "lg:pl-72"}`}>
@@ -245,10 +248,11 @@ function LeafLink({
   const { unread } = useDmUnread();
   const badge = item.href === "/dashboard/direct-messages" && unread > 0 ? unread : 0;
   return (
+    <NavTooltip label={item.label} enabled={collapsed}>
     <Link
       href={item.href}
       onClick={onNavigate}
-      title={collapsed ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
       className={cn(
         "group relative flex h-10 items-center gap-3 rounded-md text-sm font-medium transition-colors",
         active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
@@ -268,10 +272,22 @@ function LeafLink({
           {badge > 99 ? "99+" : badge}
         </span>
       )}
-      <span className={cn("pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground shadow-md", collapsed ? "lg:group-hover:block" : "")}>
-        {item.label}
-      </span>
     </Link>
+    </NavTooltip>
+  );
+}
+
+// Collapsed-sidebar label. Radix portals it to <body>, so the nav's overflow can't clip it.
+// Hidden below lg: the mobile drawer always shows labels.
+function NavTooltip({ label, enabled, children }: { label: string; enabled: boolean; children: React.ReactElement }) {
+  if (!enabled) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={10} className="hidden rounded-lg border-0 bg-primary px-3 py-1.5 text-sm text-primary-foreground lg:block">
+        {label}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -283,10 +299,11 @@ function GroupBlock({
 }) {
   return (
     <div>
+      <NavTooltip label={group.label} enabled={collapsed}>
       <button
         type="button"
         onClick={onToggle}
-        title={collapsed ? group.label : undefined}
+        aria-label={collapsed ? group.label : undefined}
         aria-expanded={open}
         className={cn(
           "group relative flex h-10 w-full items-center gap-3 rounded-md text-sm font-medium transition-colors",
@@ -297,10 +314,8 @@ function GroupBlock({
         <group.icon className="h-4 w-4 shrink-0" />
         <span className={collapsed ? "lg:hidden" : ""}>{group.label}</span>
         {!collapsed && <ChevronDown className={cn("ml-auto h-4 w-4 shrink-0 transition-transform", open ? "rotate-180" : "")} />}
-        <span className={cn("pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground shadow-md", collapsed ? "lg:group-hover:block" : "")}>
-          {group.label}
-        </span>
       </button>
+      </NavTooltip>
       {open && (
         <div className="mt-1 space-y-1">
           {group.items.map((it) => (

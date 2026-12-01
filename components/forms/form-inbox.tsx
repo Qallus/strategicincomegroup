@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Archive, Briefcase, CheckCircle2, Church, CircleDot, Compass, EyeOff, Inbox, Landmark, Mail, MessageSquare, Phone, RotateCcw, Trash2, Users,
+  Archive, Briefcase, CheckCircle2, Download, FileText, Church, CircleDot, Compass, EyeOff, Inbox, Landmark, Mail, MessageSquare, Phone, RotateCcw, Trash2, Users,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -184,13 +184,22 @@ function SubmissionDetail({ row, staff, onAct }: { row: Submission; staff: { id:
       <dl className="grid gap-3 rounded-xl border bg-muted/30 p-4 text-sm">
         {facts
           .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <div key={k} className="grid grid-cols-[140px_1fr] gap-3">
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="break-words">{String(v)}</dd>
-            </div>
-          ))}
+          .map(([k, v]) =>
+            // Open-ended application answers are long and their labels are questions: stack them.
+            String(v).length > 80 || k.length > 28 ? (
+              <div key={k} className="space-y-1 border-t pt-3 first:border-t-0 first:pt-0">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="whitespace-pre-wrap break-words">{String(v)}</dd>
+              </div>
+            ) : (
+              <div key={k} className="grid grid-cols-[140px_1fr] gap-3">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="break-words">{String(v)}</dd>
+              </div>
+            ),
+          )}
       </dl>
+      <Attachments row={row} />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Message</p>
         <p className="mt-2 whitespace-pre-wrap text-sm">{row.message || "No message."}</p>
@@ -220,6 +229,51 @@ function SubmissionDetail({ row, staff, onAct }: { row: Submission; staff: { id:
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
+    </div>
+  );
+}
+
+type AttachmentMeta = { kind: string; name: string; size: number; type: string };
+const ATTACHMENT_LABELS: Record<string, string> = { resume: "Résumé", coverLetter: "Cover letter", signature: "Signature" };
+
+// Résumés, cover letters and signatures live in a private bucket; each link goes through
+// a staff-only route that redirects to a 60-second signed URL.
+function Attachments({ row }: { row: Submission }) {
+  const files = (Array.isArray(row.payload?.attachments) ? row.payload.attachments : []) as AttachmentMeta[];
+  if (!files.length) return null;
+  const href = (i: number, download = false) => `/api/admin/form-submissions/${row.id}/attachment?i=${i}${download ? "&download=1" : ""}`;
+  const docs = files.map((f, i) => ({ f, i })).filter(({ f }) => f.kind !== "signature");
+  const signature = files.findIndex((f) => f.kind === "signature");
+  return (
+    <div className="space-y-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Attachments</p>
+      {docs.length ? (
+        <ul className="divide-y rounded-xl border">
+          {docs.map(({ f, i }) => (
+            <li key={i} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+              <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <a href={href(i)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 hover:underline">
+                <span className="block font-medium">{ATTACHMENT_LABELS[f.kind] ?? f.kind}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {f.name} · {Math.max(1, Math.round(f.size / 1024))} KB
+                </span>
+              </a>
+              <Button asChild size="icon" variant="ghost" className="h-8 w-8 shrink-0">
+                <a href={href(i, true)} aria-label={`Download ${ATTACHMENT_LABELS[f.kind] ?? f.kind}`}>
+                  <Download className="h-4 w-4" />
+                </a>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {signature >= 0 ? (
+        <div className="rounded-xl border bg-white p-3">
+          <p className="mb-2 text-xs text-neutral-500">Signature</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable */}
+          <img src={href(signature)} alt="Applicant signature" className="h-24 w-auto max-w-full object-contain" />
+        </div>
+      ) : null}
     </div>
   );
 }

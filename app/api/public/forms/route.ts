@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formTypeLabel } from "@/lib/forms/types";
 import { insertWithAttribution, sanitizeAttribution } from "@/lib/analytics/attribution";
+import { checkAttachment, removeAttachments, uploadAttachments, type Attachment, type AttachmentKind } from "@/lib/forms/attachments";
 
 // Public website forms: contact, newsletter sign-up and career interest.
 // Submissions land in form_submissions for the dashboard's Form Submissions inbox.
@@ -11,10 +12,24 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const clip = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+const FILE_KINDS: AttachmentKind[] = ["resume", "coverLetter", "signature"];
+
 export async function POST(request: Request) {
+  // JSON, or multipart when files are attached: the fields as JSON in "data", plus the
+  // optional files "resume", "coverLetter" and "signature" (careers forms only).
   let body: Record<string, unknown>;
+  const files: { kind: AttachmentKind; file: File }[] = [];
   try {
-    body = await request.json();
+    if ((request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+      const fd = await request.formData();
+      body = JSON.parse(String(fd.get("data") ?? "{}"));
+      for (const kind of FILE_KINDS) {
+        const f = fd.get(kind);
+        if (f instanceof File && f.size > 0) files.push({ kind, file: f });
+      }
+    } else {
+      body = await request.json();
+    }
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
@@ -24,6 +39,12 @@ export async function POST(request: Request) {
 
   const formType = clip(body.formType, 40);
   if (!FORM_TYPES.has(formType)) return NextResponse.json({ error: "Unknown form." }, { status: 400 });
+
+  if (files.length && formType !== "career_interest") return NextResponse.json({ error: "Attachments aren't accepted on this form." }, { status: 400 });
+  for (const { kind, file } of files) {
+    const problem = checkAttachment(file, kind);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
 
   const email = clip(body.email, 254).toLowerCase();
   if (!EMAIL.test(email)) return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
@@ -38,12 +59,16 @@ export async function POST(request: Request) {
     message: clip(body.message, 5000),
     consent: body.consent === true,
     // Option-specific answers from the contact page (planner, request type, church size, position…).
+    // Career applications carry many long, open-ended answers, so they get more room.
     details: Object.fromEntries(
       Object.entries(typeof body.details === "object" && body.details ? (body.details as Record<string, unknown>) : {})
-        .slice(0, 20)
-        .map(([k, v]) => [clip(k, 40), clip(v, 500)]),
+        .slice(0, formType === "career_interest" ? 40 : 20)
+        .map(([k, v]) => [clip(k, 40), clip(v, formType === "career_interest" ? 5000 : 500)]),
     ),
+    attachments: [] as Attachment[],
   };
+  // The full job application (job pages) asks for more than the contact page does.
+  const isApplication = formType === "career_interest" && body.application === true;
 
   if (formType === "newsletter" && !payload.consent) {
     return NextResponse.json({ error: "Please check the consent box to subscribe." }, { status: 400 });
@@ -58,8 +83,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please add a few details in the message." }, { status: 400 });
   }
 
+  if (isApplication) {
+    const d = payload.details;
+    if (!payload.lastName || !payload.phone) return NextResponse.json({ error: "Please include your full name and phone number." }, { status: 400 });
+    if (!files.some((f) => f.kind === "resume")) return NextResponse.json({ error: "Please attach your résumé." }, { status: 400 });
+    if (!files.some((f) => f.kind === "signature")) return NextResponse.json({ error: "Please sign the application." }, { status: 400 });
+    if (d.agreePrivacy !== "Yes" || d.agreeTerms !== "Yes") return NextResponse.json({ error: "Please agree to the Privacy Policy and Terms of Service." }, { status: 400 });
+  }
+
+  const supabase = createSupabaseAdminClient();
   try {
-    const supabase = createSupabaseAdminClient();
+    payload.attachments = await uploadAttachments(supabase, files);
+  } catch (error) {
+    console.error("[public forms] attachment upload failed", error);
+    return NextResponse.json({ error: "We couldn't upload your files just now. Please try again, or call (480) 466-7070." }, { status: 500 });
+  }
+
+  try {
     // First/last touch from the site's cookieless attribution (lib/analytics/attribution.ts).
     const attribution = sanitizeAttribution(body.attribution);
     const row = {
@@ -80,6 +120,7 @@ export async function POST(request: Request) {
     if (error) throw error;
   } catch (error) {
     console.error("[public forms] insert failed", error);
+    await removeAttachments(supabase, payload.attachments);
     return NextResponse.json({ error: "We couldn't send that just now. Please call (480) 466-7070." }, { status: 500 });
   }
 

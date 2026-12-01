@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowRight, Briefcase, Check, CheckCircle2, Compass, Landmark, Loader2, Users } from "lucide-react";
+import { FileDrop } from "@/components/public-site/file-drop";
 import { FormSelect } from "@/components/ui/form-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -183,6 +184,8 @@ function VariantForm({ option, role, positions, onSent }: { option: (typeof OPTI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [chips, setChips] = useState<string[]>([]);
+  const [resume, setResume] = useState<File | null>(null);
+  const [cover, setCover] = useState<File | null>(null);
   const k = option.key;
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -194,24 +197,30 @@ function VariantForm({ option, role, positions, onSent }: { option: (typeof OPTI
     const details: Record<string, string> = {};
     for (const [key, value] of fd.entries()) if (!base.includes(key)) details[key] = String(value);
     if (chips.length) details.helpWith = chips.join(", ");
-    const res = await fetch("/api/public/forms", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        formType: k,
-        source: "contact_page",
-        firstName: fd.get("firstName"),
-        lastName: fd.get("lastName"),
-        email: fd.get("email"),
-        phone: fd.get("phone"),
-        office: fd.get("office"),
-        topic: option.title,
-        message: fd.get("message"),
-        company_website: fd.get("company_website"),
-        details,
-        attribution: getAttribution(),
-      }),
-    }).catch(() => null);
+    const fields = {
+      formType: k,
+      source: "contact_page",
+      firstName: fd.get("firstName"),
+      lastName: fd.get("lastName"),
+      email: fd.get("email"),
+      phone: fd.get("phone"),
+      office: fd.get("office"),
+      topic: option.title,
+      message: fd.get("message"),
+      company_website: fd.get("company_website"),
+      details,
+      attribution: getAttribution(),
+    };
+    // Careers can attach a résumé and cover letter: then it goes as multipart (fields as JSON in "data").
+    const files = k === "career_interest" ? ([["resume", resume], ["coverLetter", cover]] as const).filter(([, f]) => f) : [];
+    let init: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) };
+    if (files.length) {
+      const multipart = new FormData();
+      multipart.set("data", JSON.stringify(fields));
+      for (const [key, f] of files) multipart.set(key, f!);
+      init = { method: "POST", body: multipart };
+    }
+    const res = await fetch("/api/public/forms", init).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setBusy(false);
     if (!res?.ok) return setError(data?.error ?? "Something went wrong. Please call (480) 466-7070.");
@@ -329,6 +338,8 @@ function VariantForm({ option, role, positions, onSent }: { option: (typeof OPTI
           <Field label="LinkedIn or résumé link" className="sm:col-span-2">
             <Input name="profileUrl" type="url" placeholder="https://" className="h-10" />
           </Field>
+          <FileDrop label="Résumé" file={resume} onChange={setResume} />
+          <FileDrop label="Cover letter" file={cover} onChange={setCover} />
         </>
       ) : null}
 

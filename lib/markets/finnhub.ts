@@ -95,19 +95,50 @@ export async function getQuotes(extra: string[] = []): Promise<MarketsResult> {
     ...INDEX_FUNDS.map((f) => ({ symbol: f.symbol, label: f.label })),
     ...extra.map((s) => normalizeSymbol(s)).filter((s): s is string => Boolean(s)).filter((s) => !INDEX_FUNDS.some((f) => f.symbol === s)).slice(0, 5).map((s) => ({ symbol: s, label: s })),
   ];
+  return quotesFor(wanted, key, open);
+}
+
+/**
+ * The homepage market strip. Finnhub's free plan has no index, commodity or crypto
+ * quotes, so each is shown through a widely held fund that tracks it (labelled as such).
+ */
+export const PUBLIC_MARKETS = [
+  { symbol: "DIA", label: "Dow Jones" },
+  { symbol: "QQQ", label: "Nasdaq-100" },
+  { symbol: "SPY", label: "S&P 500" },
+  { symbol: "IWM", label: "Russell 2000" },
+  { symbol: "VTI", label: "Total US Market" },
+  { symbol: "EFA", label: "International" },
+  { symbol: "GLD", label: "Gold" },
+  { symbol: "SLV", label: "Silver" },
+  { symbol: "IBIT", label: "Bitcoin" },
+  { symbol: "ETHA", label: "Ethereum" },
+  { symbol: "USO", label: "Crude Oil" },
+  { symbol: "TLT", label: "20+ Yr Treasuries" },
+] as const;
+
+export async function getPublicMarkets(): Promise<MarketsResult> {
+  const open = isUsMarketOpen();
+  const key = await finnhubKey();
+  if (!key) return { configured: false, open, quotes: [] };
+  return quotesFor(PUBLIC_MARKETS.map((m) => ({ symbol: m.symbol, label: m.label })), key, open);
+}
+
+async function quotesFor(wanted: { symbol: string; label: string }[], key: string, open: boolean): Promise<MarketsResult> {
   const ttl = open ? TTL_OPEN_MS : TTL_CLOSED_MS;
   let lastError: string | undefined;
   const quotes = await Promise.all(
     wanted.map(async ({ symbol, label }) => {
       const hit = cache.get(symbol);
-      if (hit && Date.now() - hit.at < ttl) return hit.quote;
+      // The cache is shared by symbol across callers that label it differently.
+      if (hit && Date.now() - hit.at < ttl) return { ...hit.quote, label };
       try {
         const q = await fetchQuote(symbol, key, label);
         cache.set(symbol, { at: Date.now(), quote: q });
         return q;
       } catch (e) {
         lastError = e instanceof Error ? e.message : "Quote failed.";
-        return hit?.quote ?? null;
+        return hit ? { ...hit.quote, label } : null;
       }
     }),
   );

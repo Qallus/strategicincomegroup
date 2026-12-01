@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { JobApplication } from "@/components/public-site/job-application";
 import { JsonLd } from "@/components/public-site/json-ld";
 import { jobPostingJsonLd } from "@/lib/public-site/seo";
 import Link from "next/link";
@@ -28,13 +29,15 @@ export async function generateMetadata({ params }: Props) {
 export default async function JobPage({ params }: Props) {
   const job = await getLiveJob((await params).slug);
   if (!job) notFound();
-  const apply = `/contact?topic=careers&role=${encodeURIComponent(job.title)}`;
+  // Every Apply button opens the full application modal (components/public-site/job-application.tsx).
+  const apply = "#apply";
   const intro = introParagraphs(job.intro);
   const type = jobTypeLabel(job);
 
   return (
     <>
       <JsonLd data={jobPostingJsonLd(job)} />
+      <JobApplication jobTitle={job.title} />
       <PageHero
         eyebrow={type}
         title={job.title}

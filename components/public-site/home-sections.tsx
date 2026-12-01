@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Quote } from "lucide-react";
 import { ButtonLink, CtaBand, PhaseCards, PlannerGrid, Section, SectionHeading } from "@/components/public-site/blocks";
 import { SiteIcon } from "@/components/public-site/icons";
+import { MarketStrip } from "@/components/public-site/market-strip";
 import { PostCard } from "@/components/public-site/post-card";
 import { CEO_BIO, IMPACT_GOAL, SOLUTIONS } from "@/lib/public-site/site-data";
 import type { getAllPosts } from "@/lib/public-site/posts";
@@ -15,6 +16,8 @@ type Post = Awaited<ReturnType<typeof getAllPosts>>[number];
 export function HomeSections({ posts }: { posts: Post[] }) {
   return (
     <>
+      <MarketStrip />
+
       <Section>
         <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-end">
           <SectionHeading

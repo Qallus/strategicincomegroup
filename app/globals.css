@@ -523,3 +523,17 @@
   .sig-wx-flash { opacity: 0.9; }
   .sig-dash-card, .sig-dash-card[data-interactive="true"]:hover { transition: none; transform: none; }
 }
+
+/* ── Homepage market strip (components/public-site/market-strip.tsx). Two copies of the
+   cards slide left by exactly one copy's width; items use a right margin (not gap) so
+   -50% lands seamlessly. Reduced motion: no slide, the row scrolls by hand instead. ── */
+@keyframes sig-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.sig-marquee-track { animation: sig-marquee 70s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sig-marquee { overflow-x: auto; mask-image: none; padding-inline: 1rem; }
+  .sig-marquee-track { animation: none; }
+  .sig-marquee-dup { display: none; }
+}
