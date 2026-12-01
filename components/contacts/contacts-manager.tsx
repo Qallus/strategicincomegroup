@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataView, type DataColumn } from "@/components/dashboard/collection";
 import { ContactFormFields, BLANK_CONTACT, type ContactFormData } from "./contact-form-fields";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
+import { RedtailSyncPanel } from "@/components/contacts/redtail-sync-panel";
 import { cn } from "@/lib/utils";
 
 type Contact = {
@@ -463,6 +464,7 @@ export function ContactsManager({ initialType = "contact", staff = [] }: { initi
 
   return (
     <div className="space-y-4">
+      <RedtailSyncPanel onSynced={() => void fetchContacts()} />
       {loadError ? <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{loadError}</p> : null}
 
       <DataView<Contact>

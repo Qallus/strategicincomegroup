@@ -45,12 +45,14 @@ export async function redtailGet<T = unknown>(
   params: Record<string, string | number> = {},
   cfgIn?: RedtailConfig,
   mode?: "userkey" | "basic",
+  /** Extra request headers, e.g. Redtail's `include` (embed addresses/phones/emails) and `pagesize` (default 50). */
+  headers: Record<string, string> = {},
 ): Promise<T> {
   const cfg = cfgIn ?? (await redtailConfig());
   const url = new URL(`${cfg.baseUrl}${path.startsWith("/") ? path : `/${path}`}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(url, { headers: { Authorization: authHeader(cfg, mode), Accept: "application/json" } });
+    const res = await fetch(url, { headers: { ...headers, Authorization: authHeader(cfg, mode), Accept: "application/json" } });
     if (res.status === 429 || res.status >= 500) {
       const wait = Number(res.headers.get("retry-after")) * 1000 || 500 * 2 ** attempt;
       await new Promise((r) => setTimeout(r, wait));

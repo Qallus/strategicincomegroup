@@ -219,3 +219,34 @@ Put the A2P 10DLC Messaging Service SID on **Dashboard → Credentials → Voice
 ```env
 TWILIO_SKIP_SIGNATURE=   # leave unset; 1 = accept unsigned Twilio webhooks (temporary debugging only)
 ```
+
+## 10. Redtail contact sync (Phase 3, v1: one-way pull)
+
+Redtail is the system of record for client master data. The sync copies Redtail contacts into SIG's **Contacts** (read-only against Redtail; nothing is ever written back). It uses the **active environment** on Dashboard → Credentials → CRM → Redtail CRM, so it runs against Development (review) until that is switched to Production.
+
+### Migration
+
+Run, in order:
+- `supabase/migrations/202612010250_redtail_contact_sync.sql` (adds `redtail_*` link columns to `contacts` and the `redtail_sync_runs` log)
+- `supabase/migrations/202612010260_contacts_birthday_household.sql` (adds `date_of_birth`, `gender`, `marital_status`, `date_of_death` to `contacts`)
+
+### What is copied
+
+Name (or company for business / trust / association contacts), primary email, primary phone (E.164), primary address, employer, date of birth, gender, marital status and date of death → the matching SIG columns (birthday and household automations use the last four). Redtail's status, category, source, advisors, client-since date and family / household go under `custom_fields.redtail`. A contact deleted in Redtail is set to **archived** in SIG; "Inactive" / "Deceased" statuses set **inactive**.
+
+Never copied: tax ID (SSN / EIN). SIG-only fields (tags, notes, list, owner, opt-ins) are never overwritten. New Redtail contacts start with **SMS opt-in on** (SIG's clients have agreed to texts, and the number is A2P 10DLC-registered) and **email opt-in off** (Redtail doesn't record email marketing consent).
+
+The first time a Redtail contact is seen, an existing SIG contact with the same email (and no Redtail link) is linked to it rather than duplicated.
+
+### Scheduled tasks
+
+| Name | Command | Frequency |
+|---|---|---|
+| `redtail-sync` | `node scripts/redtail-sync-cron.mjs` | `*/30 * * * *` (contacts changed in Redtail since the last good run) |
+| `redtail-sync-full` | `node scripts/redtail-sync-cron.mjs full` | `30 9 * * *` (09:30 UTC = 02:30 Arizona: every contact, the safety net) |
+
+**Dashboard → Contacts** shows the sync panel (environment, linked contacts, last run) with **Sync now** and **Full resync** for staff who manage contacts. Check: `curl -X POST -H "x-cron-secret: $CRON_SECRET" "https://YOUR-HOST/api/admin/redtail/sync?mode=incremental"` returns `{"ok":true,...}`.
+
+### Switching to Production
+
+Development and Production are separate Redtail databases, and contacts are linked per environment (`redtail_environment`). Contacts synced from Development stay in SIG after the switch, tagged `redtail_environment = 'development'`: delete them (`delete from contacts where redtail_environment = 'development';`) before the first Production sync if you don't want the test data mixed in.
