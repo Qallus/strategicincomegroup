@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Quote } from "lucide-react";
 import { ButtonLink, CtaBand, PhaseCards, PlannerGrid, Section, SectionHeading } from "@/components/public-site/blocks";
 import { SiteIcon } from "@/components/public-site/icons";
+import { ApproachReadMore } from "@/components/public-site/approach-read-more";
 import { MarketStrip } from "@/components/public-site/market-strip";
 import { PostCard } from "@/components/public-site/post-card";
 import { CEO_BIO, IMPACT_GOAL, SOLUTIONS } from "@/lib/public-site/site-data";
@@ -19,17 +20,13 @@ export function HomeSections({ posts }: { posts: Post[] }) {
       <MarketStrip />
 
       <Section>
-        <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-end">
+        <div className="max-w-2xl">
           <SectionHeading
             eyebrow="Our approach"
             title="The Three Phases of Wealth"
             description="Our comprehensive, proactive approach ensures we address your financial goals and objectives, using the most efficient methods available."
           />
-          <p className="text-muted-foreground lg:pb-1">
-            Strategic Income Group not only has the expertise to offer financial advice, but it has services to help facilitate the appropriate
-            actions we recommend to our clients. We’ll construct a plan to help you achieve your goals utilizing one or several of our core services
-            to keep you on track toward a meaningful and purpose-driven financial future.
-          </p>
+          <ApproachReadMore />
         </div>
         <div className="mt-12">
           <PhaseCards />
