@@ -33,6 +33,17 @@ type Slide = {
   frame: "cutout" | "studio";
   /** Background-free copy of a studio photo, same size, so the person can sit in front of the back card. */
   cutout?: string;
+  /**
+   * For a studio photo cropped tighter than the rest: shrinks the photo (and its cutout) inside
+   * the frame so the person matches the team's scale. `origin` is the top of the head (x% y%),
+   * so the head stays on the same line as everyone else's. Backdrop edges are feathered.
+   */
+  fit?: {
+    scale: number;
+    origin: string;
+    /** Desktop frame offset so the person's lowest point (feet / chair base) sits on the hero's bottom edge. */
+    frameClass?: string;
+  };
   tone: Tone;
   /** Gradient stops, center → edge. */
   stops: [string, string, string, string];
@@ -463,6 +474,16 @@ const SLIDES: Slide[] = [
     image: "/team/hero/mike-gauthier-studio.webp",
     cutout: "/team/hero/mike-gauthier-studio-cutout.webp",
     frame: "studio",
+    // Measured from the cutouts: Mike's head is 22.8% of the frame width vs 14.6–16.4% for the
+    // team, so 0.71 puts him in their range (16.2%). He's seated, so instead of matching head
+    // height his chair base (98.3% down the photo) is pinned to the hero's bottom edge (658px):
+    // frame height = 1.5 × 52.1% of the stage = 0.7815 × stage width, and the base lands at
+    // 0.7552 of it after scaling → top = 658px − 0.5902 × stage width (−100px at 1280px, like the others).
+    fit: {
+      scale: 0.71,
+      origin: "51.6% 19.8%",
+      frameClass: "lg:top-[calc(658px_-_min(100vw,1280px)_*_0.5902)]",
+    },
     tone: "dark",
     stops: ["#2b418f", "#1a2a66", "#0e1a48", "#081030"],
     at: "62% 40%",
@@ -474,10 +495,10 @@ const SLIDES: Slide[] = [
     },
     link: { label: "Why SIG?", mobileLabel: "Learn about our approach", href: "/our-approach" },
     desktopCards: {
-      back: <GoalBarCard className={cn(LEFT_CARD, "left-[47%] top-[180px] w-[184px]")} />,
+      back: <GoalBarCard className={cn(LEFT_CARD, BACK_AT)} />,
       front: (
         <PhasesCard
-          className={cn(RIGHT_CARD, "right-[6%] top-[330px] w-[196px]")}
+          className={cn(RIGHT_CARD, FRONT_AT)}
           title="phases complete"
           note={
             <>
@@ -662,6 +683,35 @@ const STUDIO_SIZES = "(min-width: 1280px) 667px, (min-width: 1024px) 52vw, (min-
 const STUDIO_MASK_Y =
   "[mask-image:var(--hero-mask-y)] [-webkit-mask-image:var(--hero-mask-y)] lg:[mask-image:var(--hero-mask-dy)] lg:[-webkit-mask-image:var(--hero-mask-dy)]";
 const STUDIO_MASK_VARS = { "--hero-mask-y": MASK_MOBILE_Y, "--hero-mask-dy": MASK_DESKTOP_Y } as unknown as CSSProperties;
+
+// A scaled-down studio photo no longer reaches the frame's edges, so its own edges are
+// feathered in its own (scaled) space: sides on the FitBox, top + bottom on the <img>.
+const FIT_MASK_X = "linear-gradient(to right, transparent 0%, black 22%, black 78%, transparent 100%)";
+const FIT_MASK_VARS = {
+  // The top fade can run past the head: the cutout layer (unfaded at the top) redraws the person.
+  "--hero-mask-y": "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.35) 12%, black 30%, black 72%, transparent 96%)",
+  "--hero-mask-dy": "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.35) 10%, black 24%, black 64%, transparent 84%)",
+} as unknown as CSSProperties;
+
+// The person layer of a fitted photo: no bottom fade on desktop, so feet / chair stay solid.
+const FIT_PERSON_MASK_VARS = { "--hero-mask-y": MASK_MOBILE_Y, "--hero-mask-dy": "none" } as unknown as CSSProperties;
+
+/** Wraps a hero photo; applies a slide's `fit` (scale about the head) when it has one. */
+function FitBox({ fit, feather, children }: { fit?: Slide["fit"]; feather?: boolean; children: ReactNode }) {
+  if (!fit) return <>{children}</>;
+  return (
+    <div
+      className="absolute inset-0"
+      style={{
+        transform: `scale(${fit.scale})`,
+        transformOrigin: fit.origin,
+        ...(feather ? { maskImage: FIT_MASK_X, WebkitMaskImage: FIT_MASK_X } : null),
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * Mobile card slot, positioned against a box a little wider than the photo:
@@ -863,6 +913,7 @@ export function HomeHeroCarousel() {
                       <div
                         className={cn(
                           STUDIO_FRAME,
+                          s.fit?.frameClass,
                           // Horizontal fade on the wrapper, vertical fade on the <img> (nested single-layer masks;
                           // a composited two-layer mask leaves a hairline at the photo edge in Chromium).
                           "[mask-image:var(--hero-mask-x)] [-webkit-mask-image:var(--hero-mask-x)]",
@@ -871,15 +922,17 @@ export function HomeHeroCarousel() {
                         style={{ "--hero-mask-x": MASK_MOBILE_X, "--hero-mask-d": MASK_DESKTOP } as unknown as CSSProperties}
                       >
                         {seen.has(i) ? (
-                          <Image
-                            src={s.image}
-                            alt={s.alt}
-                            fill
-                            priority={i === 0}
-                            sizes={STUDIO_SIZES}
-                            className={cn("object-cover object-top", STUDIO_MASK_Y)}
-                            style={STUDIO_MASK_VARS}
-                          />
+                          <FitBox fit={s.fit} feather>
+                            <Image
+                              src={s.image}
+                              alt={s.alt}
+                              fill
+                              priority={i === 0}
+                              sizes={STUDIO_SIZES}
+                              className={cn("object-cover object-top", STUDIO_MASK_Y)}
+                              style={s.fit ? FIT_MASK_VARS : STUDIO_MASK_VARS}
+                            />
+                          </FitBox>
                         ) : null}
                       </div>
                     )}
@@ -890,8 +943,9 @@ export function HomeHeroCarousel() {
                     {layered ? <MobileCard slot="back" solo={solo}>{s.mobileCards.back}</MobileCard> : null}
 
                     {person ? (
-                      <div className={solo ? SOLO_FRAME : STUDIO_FRAME}>
+                      <div className={solo ? SOLO_FRAME : cn(STUDIO_FRAME, s.fit?.frameClass)}>
                         {seen.has(i) ? (
+                          <FitBox fit={solo ? undefined : s.fit}>
                           <Image
                             src={person}
                             alt={solo ? s.alt : ""}
@@ -904,8 +958,9 @@ export function HomeHeroCarousel() {
                                 ? "object-cover [mask-image:var(--hero-mask-y)] [-webkit-mask-image:var(--hero-mask-y)] lg:object-contain lg:[mask-image:var(--hero-mask-dy)] lg:[-webkit-mask-image:var(--hero-mask-dy)]"
                                 : cn("object-cover", STUDIO_MASK_Y),
                             )}
-                            style={solo ? ({ "--hero-mask-y": MASK_CUTOUT_Y, "--hero-mask-dy": MASK_CUTOUT_DY } as unknown as CSSProperties) : STUDIO_MASK_VARS}
+                            style={solo ? ({ "--hero-mask-y": MASK_CUTOUT_Y, "--hero-mask-dy": MASK_CUTOUT_DY } as unknown as CSSProperties) : s.fit ? FIT_PERSON_MASK_VARS : STUDIO_MASK_VARS}
                           />
+                          </FitBox>
                         ) : null}
                       </div>
                     ) : null}
@@ -942,7 +997,7 @@ export function HomeHeroCarousel() {
       ))}
 
       {/* Progress-pill dots + pause/play */}
-      <div className="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center lg:bottom-[18px]">
+      <div className="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center lg:bottom-[18px] lg:-translate-x-20">
         <div role="group" aria-label="Choose a team member" className="flex items-center gap-1">
           {SLIDES.map((s, i) => {
             const on = i === active;
