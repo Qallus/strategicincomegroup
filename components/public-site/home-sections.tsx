@@ -86,14 +86,23 @@ export function HomeSections({ posts }: { posts: Post[] }) {
         </div>
       </Section>
 
-      <PlannerGrid />
+      <PlannerGrid cutouts />
 
       <Section>
         <div className="grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="relative mx-auto w-full max-w-md">
-            <div className="absolute -inset-3 rounded-2xl bg-gradient-to-br from-brand-gold/30 to-transparent blur-xl" aria-hidden />
+          {/* Full-length cutout standing on the section's bottom edge (the negative
+              margin cancels the section's bottom padding), with a soft floor shadow. */}
+          <div className="relative order-last mx-auto -mb-16 flex w-full max-w-md justify-center self-end md:-mb-24 lg:order-none">
+            <div className="absolute inset-x-6 bottom-24 top-10 rounded-full bg-gradient-to-b from-brand-gold/20 to-transparent blur-3xl" aria-hidden />
+            <div className="absolute bottom-0 left-1/2 h-5 w-52 -translate-x-1/2 rounded-[50%] bg-black/25 blur-md dark:bg-black/60" aria-hidden />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/team/michael-gauthier-2026.webp" alt="Mike Gauthier, CFP®" className="relative aspect-[4/5] w-full rounded-2xl border object-cover object-top" />
+            <img
+              src="/team/hero/mike-gauthier-standing-cutout.webp"
+              alt="Mike Gauthier, CFP®"
+              width={384}
+              height={821}
+              className="relative h-[460px] w-auto sm:h-[540px] lg:h-[620px]"
+            />
           </div>
           <div>
             <SectionHeading eyebrow="Meet our CEO" title="Mike Gauthier" description="Founder & CEO of Strategic Income Group" />

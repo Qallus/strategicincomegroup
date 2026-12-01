@@ -202,17 +202,28 @@ export function CheckList({ items, className, columns = 1 }: { items: readonly s
   );
 }
 
+// No-background portraits used by the homepage cards (`cutouts`). Full-length shots,
+// so the card frames them head-to-waist, like the studio photos elsewhere.
+const PLANNER_CUTOUTS: Record<string, string> = {
+  "chad-manberg": "/team/hero/chad-manberg-cutout.webp",
+  "keri-alcos": "/team/hero/keri-alcos-cutout.webp",
+  "laurie-simons": "/team/hero/laurie-simons-cutout.webp",
+};
+
 /** "Schedule Online" — the three planners with booking links, as on the live site. */
 export async function PlannerGrid({
   title = "Schedule Online",
   description = "Meet with a Certified Financial Planner or Wealth Advisor—schedule your appointment in just a couple of clicks.",
   eyebrow = "Book a review",
   tone = "muted",
+  cutouts = false,
 }: {
   title?: string;
   description?: string;
   eyebrow?: string;
   tone?: "default" | "muted";
+  /** Homepage only: show the planners' no-background cutouts instead of their studio photos. */
+  cutouts?: boolean;
 }) {
   const PLANNERS = await getPlanners();
   return (
@@ -224,8 +235,18 @@ export async function PlannerGrid({
       <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {PLANNERS.map((p) => (
           <article key={p.slug} className="group overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-lg">
-            <Link href={`/team/${p.slug}`} className="block aspect-[4/3] overflow-hidden bg-gradient-to-b from-muted to-background">
-              {p.photo ? (
+            <Link href={`/team/${p.slug}`} className="relative block aspect-[4/3] overflow-hidden bg-gradient-to-b from-muted to-background">
+              {cutouts && PLANNER_CUTOUTS[p.slug] ? (
+                // The cutout is ~20% empty above the head and the figure is ~35% of the
+                // width: scale to 180% and lift it so the head sits near the top edge.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={PLANNER_CUTOUTS[p.slug]}
+                  alt={p.name}
+                  loading="lazy"
+                  className="absolute left-[-40%] top-[-63%] w-[180%] max-w-none origin-top transition-transform duration-500 group-hover:scale-[1.03]"
+                />
+              ) : p.photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.photo} alt={p.name} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]" />
               ) : (
