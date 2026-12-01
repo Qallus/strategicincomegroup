@@ -3,79 +3,68 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarDays, Columns3, Eye, LayoutGrid, ListChecks, Plus, Rows3, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft, ArrowUpRight, CalendarClock, CheckCircle2, CircleDot, CirclePause, Eye, Flag, FolderPlus, Layers, ListTodo,
+  RotateCcw, Timer, Trash2, TriangleAlert,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DataView, type DataColumn } from "@/components/dashboard/collection";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
-import { BoardView } from "./views/board-view";
-import { GridView } from "./views/grid-view";
-import { ListView } from "./views/list-view";
-import { CalendarView } from "./views/calendar-view";
 import { TaskDetailDrawer, type TaskDraft } from "./tasks/task-detail-drawer";
 import { MemberAvatarStack } from "./shared/member-avatar-stack";
+import { DueDate, LabelChip, PriorityBadge, ProgressIndicator, StatusBadge } from "./shared/badges";
 import { planColor, planIcon, TASK_PRIORITIES, TASK_STATUSES } from "@/lib/plans/constants";
-import {
-  applyFilters,
-  applySort,
-  BLANK_FILTERS,
-  buildColumns,
-  hasActiveFilters,
-  type BoardColumn,
-  type GroupBy,
-  type PlanFilters,
-  type SortBy,
-} from "@/lib/plans/view-model";
 import { cn } from "@/lib/utils";
-import type { PlanTaskDetail, PlanView, PlanWorkspaceData, TaskPriority, TaskStatus } from "@/lib/plans/types";
+import type { PlanGroup, PlanTaskDetail, PlanView, PlanWorkspaceData, TaskPriority, TaskStatus } from "@/lib/plans/types";
 
-const ANY = "__any__";
+// A plan's tasks in the same DataView every SIG list uses: stats (hide/show), search,
+// multi-select filters, List · Table · Cards · Board · Calendar, sortable table,
+// checkboxes and the quick-action bar. Board lanes are the plan's groups; dragging a
+// card moves the task to that group. Status and priority edit inline in the table.
 
-export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; initialView: PlanView }) {
+const NO_GROUP = "__none__";
+const UNASSIGNED = "__unassigned__";
+const STATUS_ORDER = TASK_STATUSES.map((s) => s.value);
+const PRIORITY_ORDER = TASK_PRIORITIES.map((p) => p.value);
+
+// The plan's saved default view → the matching DataView view.
+const VIEW_MAP: Record<PlanView, "list" | "table" | "board" | "calendar"> = { list: "list", grid: "table", board: "board", calendar: "calendar" };
+
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const fmtDay = (iso: string | null) =>
+  iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—";
+
+export function PlanWorkspace({ data, initialView, currentUserId }: { data: PlanWorkspaceData; initialView: PlanView; currentUserId?: string }) {
   const router = useRouter();
   const token = useDashboardActionToken();
   const { plan, groups, labels, people, access } = data;
+  const canEdit = access.canEdit;
 
   const [tasks, setTasks] = useState<PlanTaskDetail[]>(data.tasks);
-  const [view, setView] = useState<PlanView>(initialView);
-  const [groupBy, setGroupBy] = useState<GroupBy>("group");
-  const [sortBy, setSortBy] = useState<SortBy>("manual");
-  const [filters, setFilters] = useState<PlanFilters>(BLANK_FILTERS);
-  const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<PlanTaskDetail | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState("");
-  const [addingGroup, setAddingGroup] = useState(false);
-  const [groupName, setGroupName] = useState("");
-  const [confirmDeletePlan, setConfirmDeletePlan] = useState(false);
-  const [deletingPlan, setDeletingPlan] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [newTask, setNewTask] = useState({ title: "", groupId: "" });
-  const [deletingGroup, setDeletingGroup] = useState<BoardColumn | null>(null);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [deletingGroup, setDeletingGroup] = useState<PlanGroup | null>(null);
+  const [deletingTasks, setDeletingTasks] = useState<PlanTaskDetail[]>([]);
+  const [confirmDeletePlan, setConfirmDeletePlan] = useState(false);
+  const [deletingPlan, setDeletingPlan] = useState(false);
 
   // Re-seed when the server component re-renders (e.g. after router.refresh()).
   useEffect(() => setTasks(data.tasks), [data.tasks]);
-
-  // Keep the chosen view in the URL so it survives a refresh and can be linked to.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("view") !== view) {
-      url.searchParams.set("view", view);
-      window.history.replaceState(null, "", url.toString());
-    }
-  }, [view]);
-
-  const columns = useMemo(() => {
-    const filtered = applyFilters(tasks, filters);
-    const sorted = applySort(filtered, sortBy);
-    return buildColumns(sorted, groupBy, { groups, labels, people });
-  }, [tasks, filters, sortBy, groupBy, groups, labels, people]);
-
-  const visibleCount = useMemo(() => applyFilters(tasks, filters).length, [tasks, filters]);
-  const canEdit = access.canEdit;
 
   // Keep the open drawer in sync with the record it's showing.
   useEffect(() => {
@@ -85,99 +74,68 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     if (!fresh) setSelected(null);
   }, [tasks, selected]);
 
+  const groupById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+  const groupLabel = (t: PlanTaskDetail) => (t.group_id ? groupById.get(t.group_id)?.name ?? "No group" : "No group");
+  const assigneesOf = (t: PlanTaskDetail) => people.filter((p) => t.assignee_ids.includes(p.id));
+  const labelsOf = (t: PlanTaskDetail) => labels.filter((l) => t.label_ids.includes(l.id));
+
+  // "Manual" order: by group position, then the task's position inside its group.
+  const ordered = useMemo(() => {
+    const gPos = (t: PlanTaskDetail) => (t.group_id ? groupById.get(t.group_id)?.position ?? 9999 : 10000);
+    return [...tasks].sort((a, b) => gPos(a) - gPos(b) || a.position - b.position);
+  }, [tasks, groupById]);
+
+  const today = todayIso();
+  const weekAhead = (() => {
+    const d = new Date(Date.now() + 7 * 864e5);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const isOpen = (t: PlanTaskDetail) => t.status !== "complete";
+  const overdue = (t: PlanTaskDetail) => isOpen(t) && Boolean(t.due_date) && t.due_date! < today;
+  const mine = (t: PlanTaskDetail) => Boolean(currentUserId && t.assignee_ids.includes(currentUserId));
+
   async function send(url: string, method: string, body: Record<string, unknown>) {
     const res = await fetch(url, {
       method,
       headers: { "content-type": "application/json", "x-sig-action-token": token },
       body: JSON.stringify({ ...body, actionToken: token }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message ?? "Something went wrong.");
-    return data;
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.message ?? "Something went wrong.");
+    return json;
   }
 
-  // Optimistic write with rollback: apply locally, call the API, and put the old
-  // state back if it fails so the UI never claims a change that didn't land.
-  async function mutate(optimistic: (current: PlanTaskDetail[]) => PlanTaskDetail[], call: () => Promise<unknown>) {
+  const merge = (t: PlanTaskDetail, server: PlanTaskDetail) => ({ ...t, ...server, assignee_ids: t.assignee_ids, label_ids: t.label_ids, checklist: t.checklist });
+
+  // Optimistic update for one or many tasks; rolls back if any call fails so the
+  // page never shows a change that didn't land.
+  async function patchTasks(list: PlanTaskDetail[], patch: { status?: TaskStatus; priority?: TaskPriority }) {
+    const ids = new Set(list.map((t) => t.id));
     const rollback = tasks;
-    setTasks(optimistic(tasks));
+    setTasks((cur) => cur.map((t) => (ids.has(t.id) ? { ...t, ...patch } : t)));
     setError(null);
-    setSaving(true);
     try {
-      await call();
+      const results = (await Promise.all(list.map((t) => send(`/api/plans/${plan.id}/tasks/${t.id}`, "PATCH", patch)))) as { task: PlanTaskDetail }[];
+      const byId = new Map(results.map((r) => [r.task.id, r.task]));
+      // The server derives completed_at/progress from status, so reconcile.
+      setTasks((cur) => cur.map((t) => (byId.has(t.id) ? merge(t, byId.get(t.id)!) : t)));
     } catch (e) {
       setTasks(rollback);
-      setError(e instanceof Error ? e.message : "Something went wrong.");
-    } finally {
-      setSaving(false);
+      throw e;
     }
   }
 
-  function localMove(current: PlanTaskDetail[], taskId: string, groupId: string | null, index: number) {
-    const task = current.find((t) => t.id === taskId);
-    if (!task) return current;
-
-    const rest = current.filter((t) => t.id !== taskId);
-    const target = rest.filter((t) => t.group_id === groupId).sort((a, b) => a.position - b.position);
-    target.splice(Math.max(0, Math.min(index, target.length)), 0, { ...task, group_id: groupId });
-
-    const renumbered = new Map(target.map((t, i) => [t.id, { ...t, group_id: groupId, position: i }]));
-    if (task.group_id !== groupId) {
-      rest
-        .filter((t) => t.group_id === task.group_id)
-        .sort((a, b) => a.position - b.position)
-        .forEach((t, i) => renumbered.set(t.id, { ...t, position: i }));
-    }
-
-    return current.map((t) => renumbered.get(t.id) ?? t);
-  }
-
-  function onMove(taskId: string, column: BoardColumn, index: number) {
-    const task = tasks.find((t) => t.id === taskId);
-    if (!task || !canEdit) return;
-
-    if (groupBy === "group") {
-      const groupId = column.groupId;
-      if (task.group_id === groupId && task.position === index) return;
-      setAnnouncement(`Moved ${task.title} to ${column.title}, position ${index + 1}.`);
-      void mutate(
-        (current) => localMove(current, taskId, groupId, index),
-        () => send(`/api/plans/${plan.id}/tasks/${taskId}/move`, "POST", { groupId, index }),
-      );
-      return;
-    }
-
-    if (groupBy === "status" && column.status && column.status !== task.status) {
-      setAnnouncement(`Moved ${task.title} to ${column.title}.`);
-      void updateTaskFields(taskId, { status: column.status });
-    }
-  }
-
-  function updateTaskFields(taskId: string, patch: Partial<PlanTaskDetail> & { status?: TaskStatus; priority?: TaskPriority }) {
-    return mutate(
-      (current) => current.map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
-      async () => {
-        const result = (await send(`/api/plans/${plan.id}/tasks/${taskId}`, "PATCH", patch)) as { task: PlanTaskDetail };
-        // The server derives completed_at/progress from status, so reconcile.
-        setTasks((current) => current.map((t) => (t.id === taskId ? { ...t, ...result.task, assignee_ids: t.assignee_ids, label_ids: t.label_ids, checklist: t.checklist } : t)));
-      },
-    );
-  }
-
-  async function quickAdd(column: BoardColumn, title: string) {
-    setError(null);
-    setSaving(true);
+  async function moveToGroup(task: PlanTaskDetail, laneId: string) {
+    const groupId = laneId === NO_GROUP ? null : laneId;
+    if (task.group_id === groupId) return;
+    const index = tasks.filter((t) => t.group_id === groupId).length; // append to the end of the lane
+    const rollback = tasks;
+    setTasks((cur) => cur.map((t) => (t.id === task.id ? { ...t, group_id: groupId, position: index } : t)));
     try {
-      const body: Record<string, unknown> = { title };
-      if (groupBy === "group") body.group_id = column.groupId;
-      if (groupBy === "status" && column.status) body.status = column.status;
-      if (groupBy === "priority") body.priority = column.key;
-      const result = (await send(`/api/plans/${plan.id}/tasks`, "POST", body)) as { task: PlanTaskDetail };
-      setTasks((current) => [...current, { ...result.task, assignee_ids: [], label_ids: [], checklist: [] }]);
+      await send(`/api/plans/${plan.id}/tasks/${task.id}/move`, "POST", { groupId, index });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Task create failed.");
-    } finally {
-      setSaving(false);
+      setTasks(rollback);
+      throw e;
     }
   }
 
@@ -201,9 +159,8 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
         label_ids: draft.label_ids,
         checklist: draft.checklist,
       })) as { task: PlanTaskDetail };
-
-      setTasks((current) =>
-        current.map((t) =>
+      setTasks((cur) =>
+        cur.map((t) =>
           t.id === selected.id
             ? {
                 ...t,
@@ -230,7 +187,7 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     setSaving(true);
     try {
       await send(`/api/plans/${plan.id}/tasks/${id}`, "DELETE", {});
-      setTasks((current) => current.filter((t) => t.id !== id));
+      setTasks((cur) => cur.filter((t) => t.id !== id));
       setSelected(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Task delete failed.");
@@ -239,10 +196,26 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     }
   }
 
-  // The always-visible "Add task" path. Board/List columns also have their own
-  // inline quick-add, but that's only discoverable once columns exist — this
-  // button works from any view, including an empty plan.
-  async function addTaskFromDialog() {
+  async function deleteTasks() {
+    const list = deletingTasks;
+    setSaving(true);
+    setError(null);
+    const done = new Set<string>();
+    try {
+      for (const t of list) {
+        await send(`/api/plans/${plan.id}/tasks/${t.id}`, "DELETE", {});
+        done.add(t.id);
+      }
+      setDeletingTasks([]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Task delete failed.");
+    } finally {
+      setTasks((cur) => cur.filter((t) => !done.has(t.id)));
+      setSaving(false);
+    }
+  }
+
+  async function addTask() {
     const title = newTask.title.trim();
     if (!title) return;
     setError(null);
@@ -250,11 +223,12 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     try {
       const groupId = newTask.groupId || groups[0]?.id || null;
       const result = (await send(`/api/plans/${plan.id}/tasks`, "POST", { title, group_id: groupId })) as { task: PlanTaskDetail };
-      setTasks((current) => [...current, { ...result.task, assignee_ids: [], label_ids: [], checklist: [] }]);
+      const created = { ...result.task, assignee_ids: [], label_ids: [], checklist: [] };
+      setTasks((cur) => [...cur, created]);
       setNewTask({ title: "", groupId: newTask.groupId });
       setAddOpen(false);
-      // Open it straight away so dates, assignees and steps are one click on, not a hunt.
-      setSelected({ ...result.task, assignee_ids: [], label_ids: [], checklist: [] });
+      // Open it straight away so dates, assignees and steps are one click on.
+      setSelected(created);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Task create failed.");
     } finally {
@@ -262,35 +236,32 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     }
   }
 
-  function openAddTask(groupId?: string | null) {
-    setNewTask({ title: "", groupId: groupId ?? groups[0]?.id ?? "" });
-    setAddOpen(true);
-  }
-
   async function addGroup() {
     const name = groupName.trim();
     if (!name) return;
     setError(null);
+    setSaving(true);
     try {
       await send(`/api/plans/${plan.id}/groups`, "POST", { name });
       setGroupName("");
-      setAddingGroup(false);
+      setGroupOpen(false);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Group create failed.");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function deleteGroup() {
-    const column = deletingGroup;
-    if (!column?.groupId) return;
+    const group = deletingGroup;
+    if (!group) return;
     setError(null);
     setSaving(true);
     try {
-      await send(`/api/plans/${plan.id}/groups/${column.groupId}`, "DELETE", {});
-      // plan_groups.id is ON DELETE SET NULL on plan_tasks, so its tasks survive as
-      // ungrouped — reflect that locally rather than dropping them from the board.
-      setTasks((current) => current.map((t) => (t.group_id === column.groupId ? { ...t, group_id: null } : t)));
+      await send(`/api/plans/${plan.id}/groups/${group.id}`, "DELETE", {});
+      // plan_tasks.group_id is ON DELETE SET NULL, so its tasks survive as ungrouped.
+      setTasks((cur) => cur.map((t) => (t.group_id === group.id ? { ...t, group_id: null } : t)));
       setDeletingGroup(null);
       router.refresh();
     } catch (e) {
@@ -305,7 +276,6 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     setError(null);
     try {
       await send(`/api/plans/${plan.id}`, "DELETE", {});
-      // Leave before refreshing — this page no longer has a plan to render.
       router.push("/dashboard/plans");
       router.refresh();
     } catch (e) {
@@ -315,6 +285,112 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     }
   }
 
+  function openAddTask(groupId?: string | null) {
+    setNewTask({ title: "", groupId: groupId ?? groups[0]?.id ?? "" });
+    setAddOpen(true);
+  }
+
+  // Inline editors in a clickable row: stop the click (and the portalled menu's
+  // clicks, which bubble through React) from opening the drawer.
+  const stop = { onClick: (e: React.MouseEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() };
+
+  const columns: DataColumn<PlanTaskDetail>[] = [
+    {
+      id: "title",
+      label: "Task",
+      required: true,
+      width: 300,
+      sort: (t) => t.title.toLowerCase(),
+      cell: (t) => (
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          {t.is_milestone ? <Flag className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="Milestone" /> : null}
+          <span className={cn("truncate font-medium", t.status === "complete" && "text-muted-foreground line-through")}>{t.title}</span>
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      label: "Status",
+      width: 170,
+      sort: (t) => STATUS_ORDER.indexOf(t.status),
+      exportValue: (t) => TASK_STATUSES.find((s) => s.value === t.status)?.label ?? t.status,
+      cell: (t) =>
+        canEdit ? (
+          <div {...stop}>
+            <Select value={t.status} onValueChange={(v) => void patchTasks([t], { status: v as TaskStatus }).catch((e) => setError(e.message))}>
+              <SelectTrigger className="h-8 w-36 text-xs" aria-label={`Status of ${t.title}`}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {TASK_STATUSES.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : (
+          <StatusBadge status={t.status} />
+        ),
+    },
+    {
+      id: "priority",
+      label: "Priority",
+      width: 140,
+      sort: (t) => PRIORITY_ORDER.indexOf(t.priority),
+      exportValue: (t) => TASK_PRIORITIES.find((p) => p.value === t.priority)?.label ?? t.priority,
+      cell: (t) =>
+        canEdit ? (
+          <div {...stop}>
+            <Select value={t.priority} onValueChange={(v) => void patchTasks([t], { priority: v as TaskPriority }).catch((e) => setError(e.message))}>
+              <SelectTrigger className="h-8 w-28 text-xs" aria-label={`Priority of ${t.title}`}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {TASK_PRIORITIES.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : (
+          <PriorityBadge priority={t.priority} />
+        ),
+    },
+    {
+      id: "assignee",
+      label: "Assignee",
+      width: 130,
+      sort: (t) => assigneesOf(t).map((p) => p.name).join(", ") || null,
+      exportValue: (t) => assigneesOf(t).map((p) => p.name).join(", "),
+      cell: (t) => (assigneesOf(t).length ? <MemberAvatarStack people={assigneesOf(t)} max={3} /> : <span className="text-muted-foreground">Unassigned</span>),
+    },
+    { id: "group", label: "Group", width: 170, sort: groupLabel, cell: (t) => <span className="text-muted-foreground">{groupLabel(t)}</span> },
+    { id: "start", label: "Start", width: 100, sort: (t) => t.start_date, exportValue: (t) => t.start_date, cell: (t) => <span className="text-xs tabular-nums text-muted-foreground">{fmtDay(t.start_date)}</span> },
+    { id: "due", label: "Due", width: 110, sort: (t) => t.due_date, exportValue: (t) => t.due_date, cell: (t) => <DueDate date={t.due_date} complete={t.status === "complete"} /> },
+    { id: "progress", label: "Progress", width: 150, sort: (t) => t.progress, cell: (t) => <ProgressIndicator value={t.progress} /> },
+    {
+      id: "labels",
+      label: "Labels",
+      width: 200,
+      sort: (t) => labelsOf(t).map((l) => l.name).join(", ") || null,
+      exportValue: (t) => labelsOf(t).map((l) => l.name).join(", "),
+      cell: (t) =>
+        labelsOf(t).length ? (
+          <span className="flex gap-1 overflow-hidden">
+            {labelsOf(t).map((l) => (
+              <LabelChip key={l.id} label={l} />
+            ))}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    { id: "updated", label: "Updated", width: 110, sort: (t) => t.updated_at, exportValue: (t) => t.updated_at, cell: (t) => <span className="text-xs tabular-nums text-muted-foreground">{fmtDay(t.updated_at)}</span> },
+    { id: "description", label: "Description", width: 280, defaultHidden: true, sort: (t) => t.description, cell: (t) => <span className="text-muted-foreground">{t.description || "—"}</span> },
+  ];
+
+  const lanes = [
+    ...groups.map((g) => ({ id: g.id, label: g.name })),
+    ...(tasks.some((t) => !t.group_id || !groupById.has(t.group_id)) ? [{ id: NO_GROUP, label: "No group" }] : []),
+  ];
+  const done = tasks.filter((t) => t.status === "complete").length;
+
   const Icon = planIcon(plan.icon);
   const color = planColor(plan.color);
   const memberPeople = data.members.map((m) => m.person).filter(Boolean) as typeof people;
@@ -323,10 +399,7 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-2">
-          <Link
-            href="/dashboard/plans"
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
+          <Link href="/dashboard/plans" className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-3 w-3" aria-hidden /> All plans
           </Link>
           <div className="flex items-start gap-2.5">
@@ -337,9 +410,7 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
               <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-normal">
                 {plan.name}
                 {plan.plan_type === "premium" ? (
-                  <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-foreground">
-                    Premium
-                  </span>
+                  <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-foreground">Premium</span>
                 ) : null}
                 {!canEdit ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -354,206 +425,12 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
         <div className="flex shrink-0 items-center gap-2">
           <MemberAvatarStack people={memberPeople} max={4} />
           {access.canManage ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setConfirmDeletePlan(true)}
-              className="gap-1.5 text-destructive hover:text-destructive"
-            >
+            <Button variant="outline" size="sm" onClick={() => setConfirmDeletePlan(true)} className="gap-1.5 text-destructive hover:text-destructive">
               <Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete plan
             </Button>
           ) : null}
         </div>
       </div>
-
-      <div className="flex flex-col gap-3 border-t border-border pt-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted/40 p-0.5" role="tablist" aria-label="View">
-          {(
-            [
-              { value: "board" as const, label: "Kanban", icon: Columns3 },
-              { value: "grid" as const, label: "Table", icon: Rows3 },
-              { value: "list" as const, label: "List", icon: ListChecks },
-              { value: "calendar" as const, label: "Calendar", icon: CalendarDays },
-            ]
-          ).map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              aria-selected={view === option.value}
-              onClick={() => setView(option.value)}
-              className={cn(
-                "inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                view === option.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <option.icon className="h-3.5 w-3.5" aria-hidden /> {option.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-44 flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input
-              value={filters.search}
-              onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-              placeholder="Search tasks…"
-              className="pl-9"
-              aria-label="Search tasks"
-            />
-          </div>
-
-          <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
-            <SelectTrigger className="h-9 w-auto min-w-36 gap-1.5 text-xs" aria-label="Group by">
-              <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="group">Group by: Group</SelectItem>
-              <SelectItem value="status">Group by: Status</SelectItem>
-              <SelectItem value="assignee">Group by: Assignee</SelectItem>
-              <SelectItem value="priority">Group by: Priority</SelectItem>
-              <SelectItem value="label">Group by: Label</SelectItem>
-              <SelectItem value="none">Group by: None</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
-            <SelectTrigger className="h-9 w-auto min-w-32 text-xs" aria-label="Sort by">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="manual">Sort: Manual</SelectItem>
-              <SelectItem value="due_date">Sort: Due date</SelectItem>
-              <SelectItem value="priority">Sort: Priority</SelectItem>
-              <SelectItem value="title">Sort: Title</SelectItem>
-              <SelectItem value="updated_at">Sort: Recently updated</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Button
-            variant={showFilters || hasActiveFilters(filters) ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => setShowFilters((s) => !s)}
-            className="gap-1.5"
-            aria-expanded={showFilters}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden /> Filters
-            {hasActiveFilters(filters) ? <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden /> : null}
-          </Button>
-
-          {canEdit ? (
-            <Button size="sm" onClick={() => openAddTask()} className="gap-1.5">
-              <Plus className="h-3.5 w-3.5" aria-hidden /> Add task
-            </Button>
-          ) : null}
-
-          {canEdit ? (
-            addingGroup ? (
-              <Input
-                autoFocus
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void addGroup();
-                  if (e.key === "Escape") {
-                    setGroupName("");
-                    setAddingGroup(false);
-                  }
-                }}
-                onBlur={() => void addGroup()}
-                placeholder="Group name, then Enter"
-                aria-label="New group name"
-                className="h-9 w-44"
-              />
-            ) : (
-              <Button size="sm" variant="outline" onClick={() => setAddingGroup(true)} className="gap-1.5">
-                <Plus className="h-3.5 w-3.5" aria-hidden /> Group
-              </Button>
-            )
-          ) : null}
-        </div>
-      </div>
-
-      {showFilters ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 p-3">
-          <Select
-            value={filters.assigneeId ?? ANY}
-            onValueChange={(v) => setFilters((f) => ({ ...f, assigneeId: v === ANY ? null : v }))}
-          >
-            <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by assignee"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>Any assignee</SelectItem>
-              {people.map((p) => (
-                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={filters.status ?? ANY} onValueChange={(v) => setFilters((f) => ({ ...f, status: v === ANY ? null : (v as TaskStatus) }))}>
-            <SelectTrigger className="h-8 w-36 text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>Any status</SelectItem>
-              {TASK_STATUSES.map((s) => (
-                <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={filters.priority ?? ANY} onValueChange={(v) => setFilters((f) => ({ ...f, priority: v === ANY ? null : (v as TaskPriority) }))}>
-            <SelectTrigger className="h-8 w-32 text-xs" aria-label="Filter by priority"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>Any priority</SelectItem>
-              {TASK_PRIORITIES.map((p) => (
-                <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {labels.length ? (
-            <Select value={filters.labelId ?? ANY} onValueChange={(v) => setFilters((f) => ({ ...f, labelId: v === ANY ? null : v }))}>
-              <SelectTrigger className="h-8 w-36 text-xs" aria-label="Filter by label"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>Any label</SelectItem>
-                {labels.map((l) => (
-                  <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-
-          {[
-            { key: "overdue" as const, label: "Overdue only" },
-            { key: "hideComplete" as const, label: "Hide complete" },
-          ].map((toggle) => (
-            <button
-              key={toggle.key}
-              type="button"
-              aria-pressed={filters[toggle.key]}
-              onClick={() => setFilters((f) => ({ ...f, [toggle.key]: !f[toggle.key] }))}
-              className={cn(
-                "min-h-[32px] rounded-full border px-3 py-1 text-xs font-medium transition",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                filters[toggle.key] ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-accent/40",
-              )}
-            >
-              {toggle.label}
-            </button>
-          ))}
-
-          {hasActiveFilters(filters) ? (
-            <Button variant="ghost" size="sm" onClick={() => setFilters(BLANK_FILTERS)} className="gap-1.5">
-              <X className="h-3.5 w-3.5" aria-hidden /> Clear
-            </Button>
-          ) : null}
-
-          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-            {visibleCount} of {tasks.length} task{tasks.length === 1 ? "" : "s"}
-          </span>
-        </div>
-      ) : null}
 
       {error ? (
         <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
@@ -561,82 +438,119 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
         </p>
       ) : null}
 
-      {/* Drag-and-drop outcomes are announced here for screen readers. */}
-      <p aria-live="polite" className="sr-only">{announcement}</p>
-
-      {/* An empty plan still renders its columns — the previous empty state replaced
-          the board entirely, which hid the very "Add task" it told people to use. */}
-      {tasks.length === 0 && canEdit ? (
-        <div className="rounded-lg border border-dashed border-muted-foreground/25 px-6 py-8 text-center">
-          <p className="text-sm font-medium">This plan has no tasks yet.</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Add your first one — you can set dates, assignees, labels and steps once it exists.
-          </p>
-          <Button size="sm" onClick={() => openAddTask()} className="mt-3 gap-1.5">
-            <Plus className="h-3.5 w-3.5" aria-hidden /> Add task
-          </Button>
-        </div>
-      ) : null}
-
-      {view === "board" ? (
-        <BoardView
-          columns={columns}
-          labels={labels}
-          people={people}
-          canEdit={canEdit}
-          // Quick-add only where the new task can inherit the column's meaning.
-          allowQuickAdd={groupBy === "group" || groupBy === "status" || groupBy === "priority"}
-          onOpenTask={setSelected}
-          onMove={onMove}
-          onQuickAdd={(column, title) => void quickAdd(column, title)}
-          onDeleteGroup={canEdit && groupBy === "group" ? setDeletingGroup : undefined}
-        />
-      ) : view === "grid" ? (
-        <GridView
-          columns={columns}
-          labels={labels}
-          people={people}
-          canEdit={canEdit}
-          grouped={groupBy !== "none"}
-          onOpenTask={setSelected}
-          onInlineChange={(task, patch) => void updateTaskFields(task.id, patch)}
-        />
-      ) : view === "list" ? (
-        <ListView
-          columns={columns}
-          labels={labels}
-          people={people}
-          canEdit={canEdit}
-          grouped={groupBy !== "none"}
-          onOpenTask={setSelected}
-          onToggleComplete={(task) => void updateTaskFields(task.id, { status: task.status === "complete" ? "not_started" : "complete" })}
-          onAddTask={groupBy === "group" ? (column) => openAddTask(column.groupId) : undefined}
-        />
-      ) : (
-        // Calendar shows every task in date order, so it ignores grouping.
-        <CalendarView tasks={applySort(applyFilters(tasks, filters), sortBy)} onOpenTask={setSelected} />
-      )}
-
-      <Dialog open={Boolean(deletingGroup)} onOpenChange={(open) => !open && !saving && setDeletingGroup(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Delete “{deletingGroup?.title}”?</DialogTitle>
-            <DialogDescription>
-              {/* Say what happens to the contents — deleting a column shouldn't feel
-                  like it might take the work with it. */}
-              {deletingGroup?.tasks.length
-                ? `The group is removed. Its ${deletingGroup.tasks.length} task${deletingGroup.tasks.length === 1 ? "" : "s"} are kept and moved to “No group”, so nothing is lost — you can drag them somewhere else afterwards.`
-                : "The group is empty, so nothing else changes."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:justify-start">
-            <Button variant="ghost" onClick={() => setDeletingGroup(null)} disabled={saving}>Cancel</Button>
-            <Button variant="destructive" onClick={() => void deleteGroup()} disabled={saving}>
-              {saving ? "Deleting…" : "Delete group"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DataView<PlanTaskDetail>
+        storageKey={`plan-${plan.id}`}
+        exportName={`sig-plan-${plan.slug || plan.id}`}
+        noun={["task", "tasks"]}
+        defaultView={VIEW_MAP[initialView] ?? "table"}
+        items={ordered}
+        getId={(t) => t.id}
+        title={(t) => t.title}
+        subtitle={(t) => [groupLabel(t), assigneesOf(t).map((p) => p.name).join(", ")].filter(Boolean).join(" · ")}
+        badge={(t) => <StatusBadge status={t.status} />}
+        meta={(t) => (
+          <span className="flex flex-wrap items-center gap-2">
+            <DueDate date={t.due_date} complete={t.status === "complete"} />
+            <PriorityBadge priority={t.priority} />
+            {labelsOf(t).slice(0, 2).map((l) => (
+              <LabelChip key={l.id} label={l} />
+            ))}
+          </span>
+        )}
+        columns={columns}
+        searchText={(t) =>
+          [t.title, t.description, t.notes, groupLabel(t), ...assigneesOf(t).map((p) => p.name), ...labelsOf(t).map((l) => l.name)].join(" ")
+        }
+        stats={[
+          { label: "Open tasks", value: tasks.filter(isOpen).length, icon: ListTodo, hint: `${tasks.length} total` },
+          { label: "In progress", value: tasks.filter((t) => t.status === "in_progress").length, icon: Timer },
+          { label: "Due this week", value: tasks.filter((t) => isOpen(t) && t.due_date && t.due_date >= today && t.due_date <= weekAhead).length, icon: CalendarClock },
+          { label: "Overdue", value: tasks.filter(overdue).length, icon: TriangleAlert },
+          { label: "Complete", value: done, icon: CheckCircle2, hint: tasks.length ? `${Math.round((done / tasks.length) * 100)}% of the plan` : undefined },
+        ]}
+        filters={[
+          { id: "all", label: "All", test: () => true },
+          { id: "open", label: "Open", test: isOpen },
+          ...(currentUserId ? [{ id: "mine", label: "My tasks", test: mine }] : []),
+          { id: "overdue", label: "Overdue", test: overdue },
+          { id: "milestones", label: "Milestones", test: (t: PlanTaskDetail) => t.is_milestone },
+        ]}
+        selectFilters={[
+          { id: "status", label: "Status", options: TASK_STATUSES.map((s) => ({ value: s.value, label: s.label })), get: (t) => t.status },
+          { id: "priority", label: "Priority", options: TASK_PRIORITIES.map((p) => ({ value: p.value, label: p.label })), get: (t) => t.priority },
+          {
+            id: "assignee",
+            label: "Assignee",
+            options: [...people.map((p) => ({ value: p.id, label: p.name })), { value: UNASSIGNED, label: "Unassigned" }],
+            get: (t) => (t.assignee_ids.length ? t.assignee_ids : UNASSIGNED),
+          },
+          ...(labels.length ? [{ id: "label", label: "Label", options: labels.map((l) => ({ value: l.id, label: l.name })), get: (t: PlanTaskDetail) => t.label_ids }] : []),
+          {
+            id: "group",
+            label: "Group",
+            options: [...groups.map((g) => ({ value: g.id, label: g.name })), { value: NO_GROUP, label: "No group" }],
+            get: (t) => (t.group_id && groupById.has(t.group_id) ? t.group_id : NO_GROUP),
+          },
+        ]}
+        board={{
+          lanes,
+          get: (t) => (t.group_id && groupById.has(t.group_id) ? t.group_id : NO_GROUP),
+          onMove: canEdit ? (t, lane) => moveToGroup(t, lane) : undefined,
+        }}
+        date={(t) => (t.due_date ? `${t.due_date}T12:00:00` : null)}
+        onOpen={setSelected}
+        add={canEdit ? { label: "Add task", onClick: () => openAddTask() } : undefined}
+        toolbar={
+          canEdit ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9">
+                  <Layers className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Groups</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuItem onSelect={() => setGroupOpen(true)}>
+                  <FolderPlus className="h-4 w-4" /> New group
+                </DropdownMenuItem>
+                {groups.length ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Delete a group</DropdownMenuLabel>
+                    {groups.map((g) => (
+                      <DropdownMenuItem key={g.id} onSelect={() => setDeletingGroup(g)} className="text-destructive focus:text-destructive">
+                        <Trash2 className="h-4 w-4" /> {g.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null
+        }
+        actions={[
+          { label: "Open", icon: ArrowUpRight, single: true, run: (sel) => setSelected(sel[0]) },
+          ...(canEdit
+            ? [
+                { label: "In progress", icon: CircleDot, run: async (sel: PlanTaskDetail[]) => { await patchTasks(sel, { status: "in_progress" }); return `${sel.length} marked in progress.`; } },
+                { label: "Waiting", icon: CirclePause, run: async (sel: PlanTaskDetail[]) => { await patchTasks(sel, { status: "waiting" }); return `${sel.length} marked waiting.`; } },
+                { label: "Complete", icon: CheckCircle2, run: async (sel: PlanTaskDetail[]) => { await patchTasks(sel, { status: "complete" }); return `${sel.length} completed.`; } },
+                { label: "Reopen", icon: RotateCcw, show: (sel: PlanTaskDetail[]) => sel.some((t) => t.status === "complete"), run: async (sel: PlanTaskDetail[]) => { await patchTasks(sel, { status: "not_started" }); return `${sel.length} reopened.`; } },
+                { label: "Delete", icon: Trash2, destructive: true, run: (sel: PlanTaskDetail[]) => { setDeletingTasks(sel); } },
+              ]
+            : []),
+        ]}
+        empty={
+          <div>
+            <p className="text-sm font-medium text-foreground">This plan has no tasks yet.</p>
+            {canEdit ? (
+              <>
+                <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Add your first one; you can set dates, assignees, labels and steps once it exists.</p>
+                <Button size="sm" onClick={() => openAddTask()} className="mt-3">Add task</Button>
+              </>
+            ) : null}
+          </div>
+        }
+      />
 
       <Dialog open={addOpen} onOpenChange={(open) => !open && !saving && setAddOpen(false)}>
         <DialogContent className="max-w-md">
@@ -651,7 +565,7 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
                 autoFocus
                 value={newTask.title}
                 onChange={(e) => setNewTask((t) => ({ ...t, title: e.target.value }))}
-                onKeyDown={(e) => { if (e.key === "Enter" && newTask.title.trim()) void addTaskFromDialog(); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && newTask.title.trim()) void addTask(); }}
                 placeholder="What needs doing?"
                 maxLength={300}
               />
@@ -672,9 +586,65 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
           </div>
           <DialogFooter className="gap-2 sm:justify-start">
             <Button variant="ghost" onClick={() => setAddOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={() => void addTaskFromDialog()} disabled={saving || !newTask.title.trim()}>
-              {saving ? "Adding…" : "Add task"}
-            </Button>
+            <Button onClick={() => void addTask()} disabled={saving || !newTask.title.trim()}>{saving ? "Adding…" : "Add task"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={groupOpen} onOpenChange={(open) => !open && !saving && setGroupOpen(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>New group</DialogTitle>
+            <DialogDescription>Groups are the columns on the Board view and a filter everywhere else.</DialogDescription>
+          </DialogHeader>
+          <Input
+            autoFocus
+            value={groupName}
+            onChange={(e) => setGroupName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void addGroup(); }}
+            placeholder="Group name"
+            aria-label="Group name"
+            maxLength={120}
+          />
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button variant="ghost" onClick={() => setGroupOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={() => void addGroup()} disabled={saving || !groupName.trim()}>{saving ? "Adding…" : "Add group"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(deletingGroup)} onOpenChange={(open) => !open && !saving && setDeletingGroup(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete “{deletingGroup?.name}”?</DialogTitle>
+            <DialogDescription>
+              {(() => {
+                const n = deletingGroup ? tasks.filter((t) => t.group_id === deletingGroup.id).length : 0;
+                return n
+                  ? `The group is removed. Its ${n} task${n === 1 ? "" : "s"} are kept and moved to “No group”, so nothing is lost.`
+                  : "The group is empty, so nothing else changes.";
+              })()}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button variant="ghost" onClick={() => setDeletingGroup(null)} disabled={saving}>Cancel</Button>
+            <Button variant="destructive" onClick={() => void deleteGroup()} disabled={saving}>{saving ? "Deleting…" : "Delete group"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deletingTasks.length > 0} onOpenChange={(open) => !open && !saving && setDeletingTasks([])}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{deletingTasks.length > 1 ? `Delete ${deletingTasks.length} tasks?` : "Delete this task?"}</DialogTitle>
+            <DialogDescription>
+              {deletingTasks.length === 1 ? <span className="font-medium text-foreground">{deletingTasks[0].title}</span> : `${deletingTasks.length} tasks`} and
+              their checklists will be permanently deleted. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setDeletingTasks([])} disabled={saving}>Cancel</Button>
+            <Button variant="destructive" onClick={() => void deleteTasks()} disabled={saving}>{saving ? "Deleting…" : "Delete"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -684,18 +654,13 @@ export function PlanWorkspace({ data, initialView }: { data: PlanWorkspaceData; 
           <DialogHeader>
             <DialogTitle>Delete this plan?</DialogTitle>
             <DialogDescription>
-              <span className="font-medium text-foreground">{plan.name}</span> and its {tasks.length} task
-              {tasks.length === 1 ? "" : "s"}, groups, labels and activity history will be permanently deleted. This cannot
-              be undone.
+              <span className="font-medium text-foreground">{plan.name}</span> and its {tasks.length} task{tasks.length === 1 ? "" : "s"}, groups, labels and
+              activity history will be permanently deleted. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setConfirmDeletePlan(false)} disabled={deletingPlan}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={() => void deletePlan()} disabled={deletingPlan}>
-              {deletingPlan ? "Deleting…" : "Delete plan"}
-            </Button>
+            <Button variant="ghost" onClick={() => setConfirmDeletePlan(false)} disabled={deletingPlan}>Cancel</Button>
+            <Button variant="destructive" onClick={() => void deletePlan()} disabled={deletingPlan}>{deletingPlan ? "Deleting…" : "Delete plan"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

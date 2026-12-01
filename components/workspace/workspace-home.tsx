@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { Plus, FolderPlus, LayoutGrid, Table as TableIcon, LayoutList, Columns3, CalendarDays, ChevronLeft, ChevronRight, Star, Pencil, Archive, Trash2, FileText, Search, LayoutTemplate, LayoutDashboard, ChevronDown, Eye, RotateCcw } from "lucide-react";
+import { Plus, FolderPlus, Star, StarOff, Pencil, Archive, Trash2, FileText, LayoutTemplate, LayoutDashboard, ChevronDown, Eye, ArrowUpRight, Files, Users, ArchiveRestore } from "lucide-react";
 import { getTemplateContent } from "@/lib/workspace/templates";
 
 const WorkspaceReadOnlyPreview = dynamic(() => import("@/components/workspace/plate-editor").then((m) => m.WorkspaceReadOnlyPreview), {
@@ -17,29 +16,29 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DataView, type DataColumn } from "@/components/dashboard/collection";
 import { cn } from "@/lib/utils";
 import { ShareControl } from "@/components/workspace/share-control";
 import type { WorkspaceDocListItem, WorkspaceFolder } from "@/lib/workspace/types";
 
-type View = "list" | "cards" | "table" | "kanban" | "calendar";
-type Tab = "mine" | "shared" | "favorites" | "templates" | "archived";
+// Notes & Docs. Documents and Archived use the same DataView as every SIG list
+// (stats, search, multi-select filters, List · Table · Cards · Board · Calendar,
+// checkboxes and the quick-action bar). Templates stay a gallery.
+
+type Tab = "documents" | "templates" | "archived";
 type ArchivedItem = WorkspaceDocListItem & { state: "archived" | "trashed" };
-
-const VIEWS: { key: View; icon: typeof LayoutGrid }[] = [
-  { key: "list", icon: LayoutList },
-  { key: "cards", icon: LayoutGrid },
-  { key: "table", icon: TableIcon },
-  { key: "kanban", icon: Columns3 },
-  { key: "calendar", icon: CalendarDays },
-];
-
 type TemplateItem = { id: string; name: string; description: string; category: string };
 type SearchHit = { id: string; title: string; folder_name: string | null; snippet: string | null; updated_at: string };
 type Space = { id: string; name: string; icon: string | null };
+
+const UNFILED = "__unfiled__";
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+// Row-level controls inside a clickable row: keep their clicks (and their dialogs',
+// which bubble through React portals) from opening the document.
+const stop = { onClick: (e: React.MouseEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() };
 
 export function WorkspaceHome({ mine, shared, folders, templates, hiddenTemplateIds = [], favoriteTemplateIds = [], archived = [], workspaces = [], currentWorkspaceId }: { mine: WorkspaceDocListItem[]; shared: WorkspaceDocListItem[]; folders: WorkspaceFolder[]; templates: TemplateItem[]; hiddenTemplateIds?: string[]; favoriteTemplateIds?: string[]; archived?: ArchivedItem[]; workspaces?: Space[]; currentWorkspaceId?: string }) {
   const router = useRouter();
@@ -54,40 +53,22 @@ export function WorkspaceHome({ mine, shared, folders, templates, hiddenTemplate
     return shown.sort((a, b) => (a.is_favorite === b.is_favorite ? 0 : a.is_favorite ? -1 : 1));
   }, [templates, hiddenSet, favTemplateSet]);
   const hiddenTemplates = useMemo(() => templates.filter((t) => hiddenSet.has(t.id)), [templates, hiddenSet]);
-  const [tab, setTab] = useState<Tab>("mine");
-  const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) { setHits(null); return; }
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/workspace/search?q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        setHits(res.ok ? data.results : []);
-      } catch { setHits([]); }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [query]);
-  const [view, setView] = useState<View>("cards");
-  const [folderId, setFolderId] = useState<string>("all");
+  const [tab, setTab] = useState<Tab>("documents");
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const favorites = useMemo(() => [...mine, ...shared].filter((d) => d.is_favorite), [mine, shared]);
-  const source = tab === "mine" ? mine : tab === "shared" ? shared : favorites;
-  const docs = folderId === "all" ? source : source.filter((d) => d.folder_id === folderId);
-
+  async function call(url: string, body: Record<string, unknown>, method: "POST" | "PATCH" | "DELETE" = "POST") {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actionToken, ...body }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Action failed.");
+    return data;
+  }
   async function post(url: string, body: Record<string, unknown>, method: "POST" | "PATCH" | "DELETE" = "POST") {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actionToken, ...body }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Action failed.");
-      return data;
+      return await call(url, body, method);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
       return null;
@@ -97,8 +78,7 @@ export function WorkspaceHome({ mine, shared, folders, templates, hiddenTemplate
   }
 
   async function newDocument() {
-    const scope = tab === "shared" ? "shared" : "personal";
-    const data = await post("/api/workspace/documents", { scope, folderId: folderId === "all" ? null : folderId, workspaceId: currentWorkspaceId });
+    const data = await post("/api/workspace/documents", { scope: "personal", folderId: null, workspaceId: currentWorkspaceId });
     if (data?.id) router.push(`/dashboard/workspace/${data.id}`);
   }
   async function newFromTemplate(templateId: string) {
@@ -113,8 +93,6 @@ export function WorkspaceHome({ mine, shared, folders, templates, hiddenTemplate
   async function deleteTemplate(id: string) { await post("/api/workspace/templates", { templateId: id }); router.refresh(); }
   async function restoreTemplate(id: string) { await post("/api/workspace/templates", { templateId: id }, "DELETE"); router.refresh(); }
   async function favoriteTemplate(id: string, on: boolean) { await post("/api/workspace/templates", { templateId: id, favorite: on }, "PATCH"); router.refresh(); }
-  async function restoreDoc(id: string) { await post(`/api/workspace/documents/${id}`, { restore: true }, "PATCH"); router.refresh(); }
-  async function purgeDoc(id: string) { await post(`/api/workspace/documents/${id}`, { purge: true }, "DELETE"); router.refresh(); }
 
   return (
     <div className="space-y-4">
@@ -139,149 +117,278 @@ export function WorkspaceHome({ mine, shared, folders, templates, hiddenTemplate
         </div>
       ) : null}
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents…" className="pl-8" />
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-          <TabsList>
-            <TabsTrigger value="mine">My Documents</TabsTrigger>
-            <TabsTrigger value="shared">Shared</TabsTrigger>
-            <TabsTrigger value="favorites">Favorites</TabsTrigger>
-            <TabsTrigger value="templates"><LayoutTemplate className="mr-1.5 h-4 w-4" /> Templates</TabsTrigger>
-            <TabsTrigger value="archived"><Archive className="mr-1.5 h-4 w-4" /> Archived{archived.length ? ` (${archived.length})` : ""}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="flex items-center gap-2">
-          {folders.length ? (
-            <Select value={folderId} onValueChange={setFolderId}>
-              <SelectTrigger className="h-9 w-44"><SelectValue placeholder="All folders" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All folders</SelectItem>
-                {folders.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          ) : null}
-          <div className="inline-flex rounded-md border bg-card p-0.5">
-            {VIEWS.map(({ key, icon: Icon }) => (
-              <button key={key} type="button" onClick={() => setView(key)} className={cn("rounded px-2.5 py-1.5 capitalize transition-colors", view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")} aria-label={`${key} view`}><Icon className="h-4 w-4" /></button>
-            ))}
-          </div>
-          <Button variant="outline" size="sm" onClick={() => setNewFolderOpen(true)}><FolderPlus className="mr-2 h-4 w-4" /> New Folder</Button>
-          <Button size="sm" onClick={newDocument} disabled={busy}><Plus className="mr-2 h-4 w-4" /> New Document</Button>
-        </div>
-      </div>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+        <TabsList>
+          <TabsTrigger value="documents"><FileText className="mr-1.5 h-4 w-4" /> Documents</TabsTrigger>
+          <TabsTrigger value="templates"><LayoutTemplate className="mr-1.5 h-4 w-4" /> Templates</TabsTrigger>
+          <TabsTrigger value="archived"><Archive className="mr-1.5 h-4 w-4" /> Archived{archived.length ? ` (${archived.length})` : ""}</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {hits !== null ? (
-        <SearchResults hits={hits} />
+      {tab === "documents" ? (
+        <DocumentsView
+          mine={mine}
+          shared={shared}
+          folders={folders}
+          archivedCount={archived.length}
+          call={call}
+          post={post}
+          busy={busy}
+          onNew={newDocument}
+          onNewFolder={() => setNewFolderOpen(true)}
+        />
       ) : tab === "templates" ? (
         <TemplatesGallery templates={visibleTemplates} hidden={hiddenTemplates} onUse={newFromTemplate} onDelete={deleteTemplate} onRestore={restoreTemplate} onFavorite={favoriteTemplate} busy={busy} />
-      ) : tab === "archived" ? (
-        <ArchivedView archived={archived} onRestore={restoreDoc} onPurge={purgeDoc} busy={busy} />
       ) : (
-      <Tabs value={tab}>
-        <TabsContent value={tab} className="mt-0">
-          {!docs.length ? (
-            <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">{tab === "favorites" ? "No favorites yet." : tab === "shared" ? "Nothing shared with you yet." : "No documents yet — create one to get started."}</CardContent></Card>
-          ) : view === "cards" ? (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {docs.map((d) => <DocCard key={d.id} doc={d} onAction={post} folders={folders} refresh={() => router.refresh()} />)}
-            </div>
-          ) : view === "list" ? (
-            <Card><CardContent className="divide-y p-0">
-              {docs.map((d) => (
-                <div key={d.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <Link href={`/dashboard/workspace/${d.id}`} className="flex min-w-0 items-center gap-2 hover:underline">
-                    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-medium">{d.title}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{d.folder_name ? `· ${d.folder_name}` : ""}</span>
-                  </Link>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <span className="hidden text-xs text-muted-foreground sm:inline">{new Date(d.updated_at).toLocaleDateString()}</span>
-                    <DocActions doc={d} onAction={post} refresh={() => router.refresh()} />
-                  </div>
-                </div>
-              ))}
-            </CardContent></Card>
-          ) : view === "kanban" ? (
-            <KanbanView docs={docs} onAction={post} refresh={() => router.refresh()} />
-          ) : view === "calendar" ? (
-            <CalendarView docs={docs} refresh={() => router.refresh()} />
-          ) : (
-            <Card><CardContent className="p-0">
-              <Table>
-                <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Folder</TableHead><TableHead>Owner</TableHead><TableHead>Updated</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {docs.map((d) => (
-                    <TableRow key={d.id}>
-                      <TableCell className="font-medium"><Link href={`/dashboard/workspace/${d.id}`} className="hover:underline">{d.title}</Link></TableCell>
-                      <TableCell>{d.folder_name ?? "-"}</TableCell>
-                      <TableCell>{d.owner_name ?? "-"}</TableCell>
-                      <TableCell>{new Date(d.updated_at).toLocaleDateString()}</TableCell>
-                      <TableCell className="text-right"><DocActions doc={d} onAction={post} refresh={() => router.refresh()} /></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent></Card>
-          )}
-        </TabsContent>
-      </Tabs>
+        <ArchivedView archived={archived} call={call} />
       )}
 
-      <NewFolderDialog open={newFolderOpen} onOpenChange={setNewFolderOpen} defaultScope={tab === "shared" ? "shared" : "personal"} onCreate={async (name, scope) => { await post("/api/workspace/folders", { name, scope, workspaceId: currentWorkspaceId }); setNewFolderOpen(false); router.refresh(); }} busy={busy} />
+      <NewFolderDialog open={newFolderOpen} onOpenChange={setNewFolderOpen} defaultScope="personal" onCreate={async (name, scope) => { await post("/api/workspace/folders", { name, scope, workspaceId: currentWorkspaceId }); setNewFolderOpen(false); router.refresh(); }} busy={busy} />
       <NewWorkspaceDialog open={newSpaceOpen} onOpenChange={setNewSpaceOpen} onCreate={createWorkspace} busy={busy} />
     </div>
   );
 }
 
-function SearchResults({ hits }: { hits: SearchHit[] }) {
-  if (!hits.length) return <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No documents match your search.</CardContent></Card>;
+type Caller = (url: string, body: Record<string, unknown>, method?: "POST" | "PATCH" | "DELETE") => Promise<unknown>;
+
+function DocumentsView({ mine, shared, folders, archivedCount, call, post, busy, onNew, onNewFolder }: {
+  mine: WorkspaceDocListItem[];
+  shared: WorkspaceDocListItem[];
+  folders: WorkspaceFolder[];
+  archivedCount: number;
+  call: Caller;
+  post: Caller;
+  busy: boolean;
+  onNew: () => void;
+  onNewFolder: () => void;
+}) {
+  const router = useRouter();
+  const refresh = () => router.refresh();
+  const [deleting, setDeleting] = useState<WorkspaceDocListItem[]>([]);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  // Full-text hits from the server: the search box also matches words inside documents.
+  const [hits, setHits] = useState<{ q: string; byId: Map<string, string | null> }>({ q: "", byId: new Map() });
+
+  const mineIds = useMemo(() => new Set(mine.map((d) => d.id)), [mine]);
+  const docs = useMemo(() => {
+    const seen = new Set<string>();
+    return [...mine, ...shared].filter((d) => (seen.has(d.id) ? false : (seen.add(d.id), true)));
+  }, [mine, shared]);
+  const owners = useMemo(() => Array.from(new Set(docs.map((d) => d.owner_name).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b)), [docs]);
+
+  const onQueryChange = useCallback(async (q: string) => {
+    if (!q) return setHits({ q: "", byId: new Map() });
+    try {
+      const res = await fetch(`/api/workspace/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      const results: SearchHit[] = res.ok ? data.results ?? [] : [];
+      setHits({ q, byId: new Map(results.map((h) => [h.id, h.snippet])) });
+    } catch {
+      setHits({ q, byId: new Map() });
+    }
+  }, []);
+
+  const folderLabel = (d: WorkspaceDocListItem) => d.folder_name ?? "Unfiled";
+  const open = (d: WorkspaceDocListItem) => router.push(`/dashboard/workspace/${d.id}`);
+
+  async function bulk(list: WorkspaceDocListItem[], fn: (d: WorkspaceDocListItem) => Promise<unknown>, done: string) {
+    for (const d of list) await fn(d);
+    refresh();
+    return done;
+  }
+
+  async function confirmDelete() {
+    setDeletingBusy(true);
+    try {
+      for (const d of deleting) await call(`/api/workspace/documents/${d.id}`, {}, "DELETE");
+      setDeleting([]);
+    } finally {
+      setDeletingBusy(false);
+      refresh();
+    }
+  }
+
+  const columns: DataColumn<WorkspaceDocListItem>[] = [
+    {
+      id: "title", label: "Title", required: true, width: 300, sort: (d) => d.title.toLowerCase(),
+      cell: (d) => (
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="truncate font-medium">{d.title}</span>
+          {d.is_favorite ? <Star className="h-3.5 w-3.5 shrink-0 fill-current text-amber-500" aria-label="Favorite" /> : null}
+        </span>
+      ),
+    },
+    { id: "folder", label: "Folder", width: 170, sort: folderLabel, cell: (d) => <span className="text-muted-foreground">{folderLabel(d)}</span> },
+    { id: "owner", label: "Owner", width: 170, sort: (d) => d.owner_name, cell: (d) => d.owner_name ?? "—" },
+    { id: "scope", label: "Access", width: 110, sort: (d) => d.scope, cell: (d) => (d.scope === "shared" ? "Shared" : "Personal") },
+    { id: "updated", label: "Updated", width: 130, sort: (d) => d.updated_at, exportValue: (d) => d.updated_at, cell: (d) => <span className="tabular-nums text-muted-foreground">{fmtDay(d.updated_at)}</span> },
+    { id: "updated_by", label: "Updated by", width: 160, defaultHidden: true, sort: (d) => d.updated_by_name, cell: (d) => d.updated_by_name ?? "—" },
+    { id: "description", label: "Description", width: 280, defaultHidden: true, sort: (d) => d.description, cell: (d) => <span className="text-muted-foreground">{d.description || "—"}</span> },
+    { id: "actions", label: "Actions", width: 190, cell: (d) => <div {...stop}><DocActions doc={d} onAction={post} refresh={refresh} /></div> },
+  ];
+
   return (
-    <Card><CardContent className="divide-y p-0">
-      {hits.map((h) => (
-        <Link key={h.id} href={`/dashboard/workspace/${h.id}`} className="block px-4 py-3 hover:bg-muted/50">
-          <div className="flex items-center gap-2"><FileText className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="font-medium">{h.title}</span>{h.folder_name ? <span className="text-xs text-muted-foreground">· {h.folder_name}</span> : null}</div>
-          {h.snippet ? <p className="mt-0.5 truncate pl-6 text-xs text-muted-foreground">{h.snippet}</p> : null}
-        </Link>
-      ))}
-    </CardContent></Card>
+    <>
+      <DataView<WorkspaceDocListItem>
+        storageKey="workspace-documents"
+        exportName="sig-documents"
+        noun={["document", "documents"]}
+        defaultView="cards"
+        items={docs}
+        getId={(d) => d.id}
+        title={(d) => d.title}
+        subtitle={(d) => (hits.byId.get(d.id) ? hits.byId.get(d.id) : [folderLabel(d), d.owner_name].filter(Boolean).join(" · "))}
+        media={() => <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />}
+        badge={(d) => (d.is_favorite ? <Star className="h-3.5 w-3.5 shrink-0 fill-current text-amber-500" aria-label="Favorite" /> : null)}
+        meta={(d) => (
+          <span {...stop} className="flex items-center justify-between gap-2">
+            <span className="tabular-nums">{fmtDay(d.updated_at)}</span>
+            <DocActions doc={d} onAction={post} refresh={refresh} />
+          </span>
+        )}
+        columns={columns}
+        searchText={(d) => [d.title, d.description, d.folder_name, d.owner_name, hits.byId.has(d.id) ? hits.q : ""].join(" ")}
+        onQueryChange={onQueryChange}
+        stats={[
+          { label: "Documents", value: docs.length, icon: Files, hint: `${mine.length} yours` },
+          { label: "Shared with team", value: docs.filter((d) => d.scope === "shared").length, icon: Users },
+          { label: "Favorites", value: docs.filter((d) => d.is_favorite).length, icon: Star },
+          { label: "Archived", value: archivedCount, icon: Archive },
+        ]}
+        filters={[
+          { id: "all", label: "All", test: () => true },
+          { id: "mine", label: "My documents", test: (d) => mineIds.has(d.id) },
+          { id: "shared", label: "Shared", test: (d) => d.scope === "shared" },
+          { id: "favorites", label: "Favorites", test: (d) => d.is_favorite },
+        ]}
+        selectFilters={[
+          { id: "folder", label: "Folder", options: [...folders.map((f) => ({ value: f.id, label: f.name })), { value: UNFILED, label: "Unfiled" }], get: (d) => d.folder_id ?? UNFILED },
+          { id: "owner", label: "Owner", options: owners.map((o) => ({ value: o, label: o })), get: (d) => d.owner_name },
+          { id: "access", label: "Access", options: [{ value: "personal", label: "Personal" }, { value: "shared", label: "Shared" }], get: (d) => d.scope },
+        ]}
+        board={{
+          lanes: [{ id: UNFILED, label: "Unfiled" }, ...folders.map((f) => ({ id: f.id, label: f.name }))],
+          get: (d) => (d.folder_id && folders.some((f) => f.id === d.folder_id) ? d.folder_id : UNFILED),
+          onMove: async (d, lane) => {
+            await call(`/api/workspace/documents/${d.id}`, { folderId: lane === UNFILED ? null : lane }, "PATCH");
+            refresh();
+          },
+        }}
+        date={(d) => d.updated_at}
+        onOpen={open}
+        add={{ label: "New document", onClick: onNew }}
+        toolbar={
+          <Button variant="outline" size="sm" className="h-9" onClick={onNewFolder} disabled={busy}>
+            <FolderPlus className="h-3.5 w-3.5" /> <span className="hidden sm:inline">New folder</span>
+          </Button>
+        }
+        actions={[
+          { label: "Open", icon: ArrowUpRight, single: true, run: (sel) => open(sel[0]) },
+          { label: "Favorite", icon: Star, show: (sel) => sel.some((d) => !d.is_favorite), run: (sel) => bulk(sel.filter((d) => !d.is_favorite), (d) => call(`/api/workspace/documents/${d.id}/favorite`, { favorite: true }), "Added to favorites.") },
+          { label: "Unfavorite", icon: StarOff, show: (sel) => sel.some((d) => d.is_favorite), run: (sel) => bulk(sel.filter((d) => d.is_favorite), (d) => call(`/api/workspace/documents/${d.id}/favorite`, { favorite: false }), "Removed from favorites.") },
+          { label: "Archive", icon: Archive, run: (sel) => bulk(sel, (d) => call(`/api/workspace/documents/${d.id}`, { status: "archived" }, "PATCH"), `${sel.length} archived.`) },
+          { label: "Delete", icon: Trash2, destructive: true, run: (sel) => { setDeleting(sel); } },
+        ]}
+        empty="No documents yet. Create one to get started."
+      />
+
+      <Dialog open={deleting.length > 0} onOpenChange={(v) => { if (!v && !deletingBusy) setDeleting([]); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{deleting.length > 1 ? `Delete ${deleting.length} documents?` : "Delete document?"}</DialogTitle>
+            <DialogDescription>
+              {deleting.length === 1 ? `“${deleting[0].title}”` : `${deleting.length} documents`} will move to the trash. You can restore them from Archived.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleting([])} disabled={deletingBusy}>Cancel</Button>
+            <Button variant="destructive" onClick={() => void confirmDelete()} disabled={deletingBusy}>{deletingBusy ? "Deleting…" : "Delete"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
-function ArchivedView({ archived, onRestore, onPurge, busy }: { archived: ArchivedItem[]; onRestore: (id: string) => void; onPurge: (id: string) => void; busy: boolean }) {
-  const [confirmPurge, setConfirmPurge] = useState<ArchivedItem | null>(null);
-  if (!archived.length) return <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">Nothing archived or in the trash. Archived and deleted documents show up here so you can restore them.</CardContent></Card>;
+function ArchivedView({ archived, call }: { archived: ArchivedItem[]; call: Caller }) {
+  const router = useRouter();
+  const [purging, setPurging] = useState<ArchivedItem[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function restore(list: ArchivedItem[]) {
+    for (const d of list) await call(`/api/workspace/documents/${d.id}`, { restore: true }, "PATCH");
+    router.refresh();
+    return `${list.length} restored.`;
+  }
+  async function purge() {
+    setBusy(true);
+    try {
+      for (const d of purging) await call(`/api/workspace/documents/${d.id}`, { purge: true }, "DELETE");
+      setPurging([]);
+    } finally {
+      setBusy(false);
+      router.refresh();
+    }
+  }
+
+  const stateBadge = (d: ArchivedItem) => (
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", d.state === "trashed" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground")}>
+      {d.state === "trashed" ? "Trashed" : "Archived"}
+    </span>
+  );
+  const columns: DataColumn<ArchivedItem>[] = [
+    { id: "title", label: "Title", required: true, width: 300, sort: (d) => d.title.toLowerCase(), cell: (d) => <span className="truncate font-medium">{d.title}</span> },
+    { id: "state", label: "State", width: 120, sort: (d) => d.state, exportValue: (d) => (d.state === "trashed" ? "Trashed" : "Archived"), cell: stateBadge },
+    { id: "folder", label: "Folder", width: 170, sort: (d) => d.folder_name ?? "Unfiled", cell: (d) => <span className="text-muted-foreground">{d.folder_name ?? "Unfiled"}</span> },
+    { id: "owner", label: "Owner", width: 170, sort: (d) => d.owner_name, cell: (d) => d.owner_name ?? "—" },
+    { id: "updated", label: "Updated", width: 130, sort: (d) => d.updated_at, exportValue: (d) => d.updated_at, cell: (d) => <span className="tabular-nums text-muted-foreground">{fmtDay(d.updated_at)}</span> },
+  ];
+
   return (
     <>
-      <Card><CardContent className="divide-y p-0">
-        {archived.map((d) => (
-          <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="truncate font-medium">{d.title}</span>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", d.state === "trashed" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground")}>{d.state === "trashed" ? "Trashed" : "Archived"}</span>
-              </div>
-              <p className="truncate pl-6 text-xs text-muted-foreground">{d.owner_name ?? ""}{d.folder_name ? ` · ${d.folder_name}` : ""} · {new Date(d.updated_at).toLocaleDateString()}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button size="sm" variant="outline" onClick={() => onRestore(d.id)} disabled={busy}><RotateCcw className="mr-1.5 h-4 w-4" /> Restore</Button>
-              <button type="button" onClick={() => setConfirmPurge(d)} disabled={busy} title="Delete permanently" aria-label={`Delete ${d.title} permanently`} className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
-            </div>
-          </div>
-        ))}
-      </CardContent></Card>
-      <Dialog open={!!confirmPurge} onOpenChange={(v) => { if (!v) setConfirmPurge(null); }}>
+      <DataView<ArchivedItem>
+        storageKey="workspace-archived"
+        exportName="sig-archived-documents"
+        noun={["document", "documents"]}
+        defaultView="list"
+        items={archived}
+        getId={(d) => d.id}
+        title={(d) => d.title}
+        subtitle={(d) => [d.owner_name, d.folder_name, fmtDay(d.updated_at)].filter(Boolean).join(" · ")}
+        media={() => <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />}
+        badge={stateBadge}
+        columns={columns}
+        searchText={(d) => [d.title, d.folder_name, d.owner_name].join(" ")}
+        stats={[
+          { label: "Archived", value: archived.filter((d) => d.state === "archived").length, icon: Archive },
+          { label: "In the trash", value: archived.filter((d) => d.state === "trashed").length, icon: Trash2 },
+        ]}
+        filters={[
+          { id: "all", label: "All", test: () => true },
+          { id: "archived", label: "Archived", test: (d) => d.state === "archived" },
+          { id: "trashed", label: "Trash", test: (d) => d.state === "trashed" },
+        ]}
+        date={(d) => d.updated_at}
+        actions={[
+          { label: "Restore", icon: ArchiveRestore, run: (sel) => restore(sel) },
+          { label: "Delete permanently", icon: Trash2, destructive: true, run: (sel) => { setPurging(sel); } },
+        ]}
+        empty="Nothing archived or in the trash. Archived and deleted documents show up here so you can restore them."
+      />
+      <Dialog open={purging.length > 0} onOpenChange={(v) => { if (!v && !busy) setPurging([]); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Delete permanently?</DialogTitle><DialogDescription>“{confirmPurge?.title}” will be permanently removed. This can&apos;t be undone.</DialogDescription></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>Delete permanently?</DialogTitle>
+            <DialogDescription>
+              {purging.length === 1 ? `“${purging[0].title}”` : `${purging.length} documents`} will be permanently removed. This can&apos;t be undone.
+            </DialogDescription>
+          </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmPurge(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { if (confirmPurge) onPurge(confirmPurge.id); setConfirmPurge(null); }}>Delete permanently</Button>
+            <Button variant="outline" onClick={() => setPurging([])} disabled={busy}>Cancel</Button>
+            <Button variant="destructive" onClick={() => void purge()} disabled={busy}>{busy ? "Deleting…" : "Delete permanently"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -347,27 +454,6 @@ function TemplatesGallery({ templates, hidden, onUse, onDelete, onRestore, onFav
   );
 }
 
-function DocCard({ doc, onAction, refresh }: { doc: WorkspaceDocListItem; onAction: any; refresh: () => void; folders: WorkspaceFolder[] }) {
-  return (
-    <Card className="group relative transition-colors hover:border-primary/50">
-      <CardContent className="p-4">
-        <Link href={`/dashboard/workspace/${doc.id}`} className="block">
-          <div className="flex items-start gap-2">
-            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <div className="min-w-0">
-              <p className="truncate font-medium">{doc.title}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{doc.folder_name ? `${doc.folder_name} · ` : ""}{doc.owner_name ?? ""} · {new Date(doc.updated_at).toLocaleDateString()}</p>
-            </div>
-          </div>
-        </Link>
-        <div className="mt-3 flex items-center justify-end">
-          <DocActions doc={doc} onAction={onAction} refresh={refresh} />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 function DocActions({ doc, onAction, refresh }: { doc: WorkspaceDocListItem; onAction: any; refresh: () => void }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -404,90 +490,6 @@ function DocActions({ doc, onAction, refresh }: { doc: WorkspaceDocListItem; onA
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function KanbanView({ docs, onAction, refresh }: { docs: WorkspaceDocListItem[]; onAction: any; refresh: () => void }) {
-  const columns = useMemo(() => {
-    const map = new Map<string, WorkspaceDocListItem[]>();
-    for (const d of docs) {
-      const key = d.folder_name ?? "Unfiled";
-      map.set(key, [...(map.get(key) ?? []), d]);
-    }
-    return Array.from(map.entries());
-  }, [docs]);
-  return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
-      {columns.map(([label, items]) => (
-        <div key={label} className="w-64 shrink-0">
-          <div className="mb-2 flex items-center justify-between rounded-md bg-muted px-3 py-1.5 text-sm font-medium"><span>{label}</span><span className="text-muted-foreground">{items.length}</span></div>
-          <div className="space-y-2">
-            {items.map((d) => (
-              <Card key={d.id}>
-                <CardContent className="p-3">
-                  <Link href={`/dashboard/workspace/${d.id}`} className="block truncate text-sm font-medium hover:underline">{d.title}</Link>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">{new Date(d.updated_at).toLocaleDateString()}</span>
-                    <DocActions doc={d} onAction={onAction} refresh={refresh} />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function CalendarView({ docs, refresh }: { docs: WorkspaceDocListItem[]; refresh: () => void }) {
-  const [cursor, setCursor] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
-  const byDay = useMemo(() => {
-    const map = new Map<string, WorkspaceDocListItem[]>();
-    for (const d of docs) {
-      const dt = new Date(d.updated_at);
-      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-      map.set(key, [...(map.get(key) ?? []), d]);
-    }
-    return map;
-  }, [docs]);
-  const first = new Date(cursor.y, cursor.m, 1);
-  const start = new Date(first); start.setDate(1 - first.getDay());
-  const cells = Array.from({ length: 42 }, (_, k) => { const x = new Date(start); x.setDate(start.getDate() + k); return x; });
-  const todayKey = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; })();
-  const shift = (delta: number) => setCursor((c) => { const m = c.m + delta; return { y: c.y + Math.floor(m / 12), m: ((m % 12) + 12) % 12 }; });
-  return (
-    <Card><CardContent className="p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="font-semibold">{first.toLocaleDateString([], { month: "long", year: "numeric" })}</h3>
-        <div className="flex gap-1">
-          <button type="button" onClick={() => shift(-1)} className="rounded border p-1 hover:bg-accent"><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" onClick={() => shift(1)} className="rounded border p-1 hover:bg-accent"><ChevronRight className="h-4 w-4" /></button>
-        </div>
-      </div>
-      <div className="grid grid-cols-7 text-center text-xs text-muted-foreground">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="py-1">{d}</div>)}</div>
-      <div className="grid grid-cols-7 gap-1">
-        {cells.map((d) => {
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-          const items = byDay.get(key) ?? [];
-          const inMonth = d.getMonth() === cursor.m;
-          return (
-            <div key={key} className={cn("min-h-[76px] rounded border p-1", inMonth ? "bg-background" : "bg-muted/30 text-muted-foreground/60", key === todayKey && "ring-1 ring-primary")}>
-              <div className="text-xs">{d.getDate()}</div>
-              <div className="mt-0.5 space-y-0.5">
-                {items.slice(0, 3).map((doc) => (
-                  <div key={doc.id} className="flex items-center gap-0.5 rounded bg-primary/15 pr-0.5 hover:bg-primary/25">
-                    <Link href={`/dashboard/workspace/${doc.id}`} className="block min-w-0 flex-1 truncate px-1 py-0.5 text-[11px] text-primary" title={doc.title}>{doc.title}</Link>
-                    <ShareControl documentId={doc.id} scope={doc.scope} onChanged={refresh} variant="mini" />
-                  </div>
-                ))}
-                {items.length > 3 ? <div className="px-1 text-[10px] text-muted-foreground">+{items.length - 3}</div> : null}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </CardContent></Card>
   );
 }
 

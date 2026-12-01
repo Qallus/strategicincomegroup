@@ -51,5 +51,5 @@ export default async function PlanPage({
   const VIEWS: PlanView[] = ["grid", "board", "list", "calendar"];
   const initialView: PlanView = VIEWS.includes(view as PlanView) ? (view as PlanView) : data.plan.default_view;
 
-  return <PlanWorkspace data={data} initialView={initialView} />;
+  return <PlanWorkspace data={data} initialView={initialView} currentUserId={profile.id} />;
 }

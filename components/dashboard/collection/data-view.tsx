@@ -86,6 +86,8 @@ export type DataViewProps<T> = {
   meta?: (row: T) => React.ReactNode;
   columns: DataColumn<T>[];
   searchText: (row: T) => string;
+  /** Called (debounced) as the search box changes, e.g. to run a server-side full-text search. */
+  onQueryChange?: (q: string) => void;
   /** Chip filters (first one is the default, usually "All"). */
   filters?: DataFilter<T>[];
   selectFilters?: DataSelectFilter<T>[];
@@ -181,6 +183,13 @@ export function DataView<T>(p: DataViewProps<T>) {
   const [pending, start] = useTransition();
   const [one, many] = p.noun ?? ["item", "items"];
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const onQueryChange = p.onQueryChange;
+  useEffect(() => {
+    if (!onQueryChange) return;
+    const t = setTimeout(() => onQueryChange(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q, onQueryChange]);
 
   const hidden = useMemo(
     () => new Set(prefs.hidden ?? p.columns.filter((c) => c.defaultHidden).map((c) => c.id)),
