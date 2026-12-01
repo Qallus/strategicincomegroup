@@ -36,8 +36,7 @@ import {
   Users,
   UsersRound,
   UserCircle,
-  Waves,
-} from "lucide-react";
+  Waves, Cake } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PERMISSIONS, type Permission } from "@/lib/rbac/permissions";
 
@@ -53,6 +52,7 @@ export const dashboardNav: NavEntry[] = [
   {
     kind: "group", label: "Clients", icon: Users, items: [
       { href: "/dashboard/contacts", label: "Contacts", icon: UserCircle, permission: PERMISSIONS.MANAGE_PARTICIPANTS },
+      { href: "/dashboard/birthdays", label: "Birthdays", icon: Cake, permission: PERMISSIONS.MANAGE_PARTICIPANTS },
       { href: "/dashboard/tags-segments", label: "Tags & Segments", icon: UsersRound, permission: PERMISSIONS.MANAGE_PARTICIPANTS },
       { href: "/dashboard/form-submissions", label: "Form Submissions", icon: Inbox, permission: PERMISSIONS.MANAGE_PARTICIPANTS },
     ],

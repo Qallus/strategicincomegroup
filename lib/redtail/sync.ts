@@ -148,9 +148,8 @@ async function applyPage(sb: ReturnType<typeof createSupabaseAdminClient>, env: 
         status: m.status,
         source: "Redtail",
         custom_fields: { redtail: m.redtail },
-        // SIG's clients have all agreed to texts (A2P 10DLC-registered number), so SMS starts on.
-        // Email marketing consent isn't recorded in Redtail; staff opt people in explicitly.
-        email_opt_in: false,
+        // SIG's clients have all opted in to email and texts (A2P 10DLC-registered number).
+        email_opt_in: true,
         sms_opt_in: true,
       });
       continue;

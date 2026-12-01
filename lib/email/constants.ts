@@ -24,6 +24,7 @@ export const DEFAULT_EMAIL_FIELDS = [
 
 export const EMAIL_EVENT_KEYS = [
   { key: "user_invitation", label: "User invitation", description: "Dashboard account invitation email." },
+  { key: "client_birthday", label: "Client birthday", description: "Default birthday email to clients (Clients → Birthdays). A birthday rule can pick a different template." },
   { key: "check_in_completed", label: "Check-In completed", description: "Sent after the Created for More Check-In is completed." },
   { key: "survey_general_invite", label: "General survey invite", description: "Final survey invitation for general participants." },
   { key: "survey_pastor_elder_invite", label: "Pastor/Elder survey invite", description: "Final survey invitation for pastor, elder, and church leader reviewers." },

@@ -234,7 +234,7 @@ Run, in order:
 
 Name (or company for business / trust / association contacts), primary email, primary phone (E.164), primary address, employer, date of birth, gender, marital status and date of death → the matching SIG columns (birthday and household automations use the last four). Redtail's status, category, source, advisors, client-since date and family / household go under `custom_fields.redtail`. A contact deleted in Redtail is set to **archived** in SIG; "Inactive" / "Deceased" statuses set **inactive**.
 
-Never copied: tax ID (SSN / EIN). SIG-only fields (tags, notes, list, owner, opt-ins) are never overwritten. New Redtail contacts start with **SMS opt-in on** (SIG's clients have agreed to texts, and the number is A2P 10DLC-registered) and **email opt-in off** (Redtail doesn't record email marketing consent).
+Never copied: tax ID (SSN / EIN). SIG-only fields (tags, notes, list, owner, opt-ins) are never overwritten. New Redtail contacts start with **email and SMS opt-in on**: SIG's clients have opted in to both, and the number is A2P 10DLC-registered.
 
 The first time a Redtail contact is seen, an existing SIG contact with the same email (and no Redtail link) is linked to it rather than duplicated.
 
@@ -250,3 +250,23 @@ The first time a Redtail contact is seen, an existing SIG contact with the same 
 ### Switching to Production
 
 Development and Production are separate Redtail databases, and contacts are linked per environment (`redtail_environment`). Contacts synced from Development stay in SIG after the switch, tagged `redtail_environment = 'development'`: delete them (`delete from contacts where redtail_environment = 'development';`) before the first Production sync if you don't want the test data mixed in.
+
+## 11. Client birthdays (Dashboard → Clients → Birthdays)
+
+Every client gets a birthday email by default (rule **All clients**: 1 day before, at 9 AM Arizona). Rules add a birthday text and/or a mailed gift for specific Redtail categories (A, AA, AAA…), statuses, marital statuses or tags; the first matching rule (lowest priority number) wins. Each client's birthday this year shows its email / text / gift status, and staff can reschedule, skip, change the template or track a gift (to order → ordered → mailed → delivered, mailed date, tracking). The same controls are available to Claude / ChatGPT through the `sig_birthday*` MCP tools.
+
+Content is an ordinary email template: **Emails → Templates → Client birthday** (merge fields `{{preferred_name}}`, `{{first_name}}`, `{{advisor_name}}`, `{{birthday}}`, `{{age_turning}}`, `{{household_name}}`, `{{category}}`). **Emails → Automations → Client birthday** picks the default template; a rule can use a different one.
+
+Who is included: contacts of type *contact*, status active / converted, with a date of birth and no date of death. Email needs email opt-in, a text needs SMS opt-in (and no STOP). Admins get a dashboard alert when a gift's mail-by date is within 3 days and it isn't ordered.
+
+### Migration
+
+Run `supabase/migrations/202612010270_birthdays.sql`. It creates the settings, rules and events tables, the starter **Client birthday** template + automation mapping and the **All clients** rule, and turns email and SMS opt-in on for Redtail-synced contacts.
+
+### Scheduled task
+
+| Name | Command | Frequency |
+|---|---|---|
+| `birthdays` | `node scripts/birthday-cron.mjs` | `0 * * * *` (hourly: plans upcoming birthdays; sends what's due at or after the send hour; nothing is sent twice) |
+
+**Run now** on the Birthdays page does the same immediately (and sends due items even before the send hour).

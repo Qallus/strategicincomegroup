@@ -2,10 +2,13 @@
 
 import * as React from "react";
 import { Clock } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 // Branded, theme-aware time picker (no native browser time UI).
 // value / onChange use 24h "HH:MM".
+// The list opens in a portalled Radix popover, so a card with overflow-hidden can't clip
+// it, and it flips above the field when there isn't room below.
 function to12(value?: string) {
   if (!value || !/^\d{1,2}:\d{2}$/.test(value)) return null;
   const [h, m] = value.split(":").map(Number);
@@ -33,15 +36,7 @@ export function TimePicker({
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
-  const wrapRef = React.useRef<HTMLDivElement>(null);
   const parsed = to12(value) ?? { hour12: 9, minute: 0, period: "AM" as const };
-
-  React.useEffect(() => {
-    function onDoc(e: MouseEvent) { if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false); }
-    function onEsc(e: KeyboardEvent) { if (e.key === "Escape") setOpen(false); }
-    if (open) { document.addEventListener("mousedown", onDoc); document.addEventListener("keydown", onEsc); }
-    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onEsc); };
-  }, [open]);
 
   function set(part: Partial<{ hour12: number; minute: number; period: "AM" | "PM" }>) {
     const next = { ...parsed, ...part };
@@ -49,57 +44,65 @@ export function TimePicker({
   }
 
   return (
-    <div className="relative" ref={wrapRef}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className={cn(
-          "flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1 focus:ring-ring",
-          !value && "text-muted-foreground",
-          className,
-        )}
-      >
-        <span>{label(value) || placeholder}</span>
-        <Clock className="h-4 w-4 opacity-50" />
-      </button>
-
-      {open && (
-        <div className="absolute left-0 z-50 mt-1 flex w-56 gap-1 rounded-md border bg-popover p-2 text-popover-foreground shadow-md">
-          <Column
-            items={Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: String(i + 1) }))}
-            selected={parsed.hour12}
-            onPick={(v) => set({ hour12: v })}
-          />
-          <Column
-            items={Array.from({ length: 60 }, (_, i) => ({ v: i, l: String(i).padStart(2, "0") }))}
-            selected={parsed.minute}
-            onPick={(v) => set({ minute: v })}
-          />
-          <div className="flex w-12 shrink-0 flex-col gap-0.5">
-            {(["AM", "PM"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => set({ period: p })}
-                className={cn("rounded px-2 py-1 text-sm transition-colors", parsed.period === p ? "bg-primary text-primary-foreground" : "hover:bg-accent hover:text-accent-foreground")}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1 focus:ring-ring",
+            !value && "text-muted-foreground",
+            className,
+          )}
+        >
+          <span>{label(value) || placeholder}</span>
+          <Clock className="h-4 w-4 opacity-50" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={4} collisionPadding={12} className="flex w-56 gap-1 p-2">
+        <Column
+          label="Hour"
+          items={Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: String(i + 1) }))}
+          selected={parsed.hour12}
+          onPick={(v) => set({ hour12: v })}
+        />
+        <Column
+          label="Minute"
+          items={Array.from({ length: 60 }, (_, i) => ({ v: i, l: String(i).padStart(2, "0") }))}
+          selected={parsed.minute}
+          onPick={(v) => set({ minute: v })}
+        />
+        <div className="flex w-12 shrink-0 flex-col gap-0.5">
+          {(["AM", "PM"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => set({ period: p })}
+              className={cn("rounded px-2 py-1 text-sm transition-colors", parsed.period === p ? "bg-primary text-primary-foreground" : "hover:bg-accent hover:text-accent-foreground")}
+            >
+              {p}
+            </button>
+          ))}
         </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
-function Column({ items, selected, onPick }: { items: { v: number; l: string }[]; selected: number; onPick: (v: number) => void }) {
+function Column({ label: name, items, selected, onPick }: { label: string; items: { v: number; l: string }[]; selected: number; onPick: (v: number) => void }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  // Open with the current value in view (e.g. "4" or "30"), not scrolled to the top.
+  React.useEffect(() => {
+    ref.current?.querySelector<HTMLElement>("[data-selected=true]")?.scrollIntoView({ block: "center" });
+  }, []);
   return (
-    <div className="flex max-h-48 w-full flex-col gap-0.5 overflow-y-auto">
+    <div ref={ref} role="listbox" aria-label={name} className="flex max-h-48 w-full flex-col gap-0.5 overflow-y-auto">
       {items.map((it) => (
         <button
           key={it.v}
           type="button"
+          role="option"
+          aria-selected={selected === it.v}
+          data-selected={selected === it.v}
           onClick={() => onPick(it.v)}
           className={cn("rounded px-2 py-1 text-center text-sm transition-colors", selected === it.v ? "bg-primary text-primary-foreground" : "hover:bg-accent hover:text-accent-foreground")}
         >

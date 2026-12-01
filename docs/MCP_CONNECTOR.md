@@ -131,6 +131,18 @@ Areas: **meta** (everyone who can connect), **contacts**, **forms**, **bookings*
 | `sig_contact_update` (custom_fields merged, `append_note`) | write |
 | `sig_contact_delete` (archive) | high |
 
+### Client birthdays (`contacts`)
+
+| Tool | Tier |
+|---|---|
+| `sig_birthdays_overview` (settings, rules, upcoming birthdays with email / text / gift status, templates, the exact Redtail categories to use) | read |
+| `sig_birthday_rule_upsert` (who gets an email / text / mailed gift by category, status, marital status or tag, and how many days before) | write |
+| `sig_birthday_rule_delete` | high |
+| `sig_birthday_event_update` (one client this year: reschedule or skip, change template, gift type / status / mail-by / mailed / tracking, notes) | write |
+| `sig_birthday_settings_update` (on/off, send hour Arizona, planning window) | write |
+| `sig_birthday_templates_get` | read |
+| `sig_birthday_template_update` (birthday-category templates only; confirms first when the template is live) | write |
+
 ### Form submissions (`forms`)
 | Tool | Risk |
 | --- | --- |

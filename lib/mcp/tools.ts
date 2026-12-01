@@ -4,6 +4,7 @@
 // caller's role must reach (lib/mcp/policy.ts), so people only see what they
 // could do in the dashboard.
 import type { McpCaller } from "./auth";
+import { birthdayTools } from "./tools-birthdays";
 import { blogTools } from "./tools-blog";
 import { bookingTools } from "./tools-booking";
 import { careersTools } from "./tools-careers";
@@ -27,6 +28,7 @@ export function allTools(): McpTool[] {
       ...systemTools(() => allTools()),
       ...searchTools(),
       ...contactTools(),
+      ...birthdayTools(),
       ...formTools(),
       ...bookingTools(),
       ...eventTools(),
