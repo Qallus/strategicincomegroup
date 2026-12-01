@@ -5,6 +5,7 @@
 // could do in the dashboard.
 import type { McpCaller } from "./auth";
 import { birthdayTools } from "./tools-birthdays";
+import { cloudTools } from "./tools-cloud";
 import { blogTools } from "./tools-blog";
 import { bookingTools } from "./tools-booking";
 import { careersTools } from "./tools-careers";
@@ -29,6 +30,7 @@ export function allTools(): McpTool[] {
       ...searchTools(),
       ...contactTools(),
       ...birthdayTools(),
+      ...cloudTools(),
       ...formTools(),
       ...bookingTools(),
       ...eventTools(),

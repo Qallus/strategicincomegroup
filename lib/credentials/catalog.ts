@@ -121,7 +121,7 @@ export const PROVIDERS: CatalogProvider[] = [
   // ── Microsoft 365 ──
   {
     id: "microsoft", tab: "microsoft", name: "Microsoft Entra app registration (Graph)", testable: true,
-    description: "App registration for Outlook mail and calendar sync.",
+    description: "App registration for Outlook mail and calendar sync, and the dashboard's Cloud section (SharePoint / OneDrive files). Cloud needs these delegated Microsoft Graph permissions, with admin consent: User.Read, Files.ReadWrite.All, Sites.ReadWrite.All, offline_access; and https://<your dashboard>/api/microsoft/callback as a Web redirect URI.",
     docsUrl: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
     fields: [
       plain("tenant_id", "Directory (tenant) ID", "AZURE_TENANT_ID", "id", { required: true, help: "Where to find it: Microsoft Entra admin center → App registrations → the app → Overview." }),
@@ -130,6 +130,8 @@ export const PROVIDERS: CatalogProvider[] = [
       plain("redirect_uri", "Redirect URI", "AZURE_REDIRECT_URI", "url", { help: "Where to find it: the app → Authentication → Platform configurations → Web → Redirect URIs." }),
       plain("mailboxes", "Outlook mailboxes to sync", "OUTLOOK_SYNC_MAILBOXES", "text", { help: "SIG setting. Comma-separated mailbox addresses." }),
       plain("scopes", "API permissions (Graph scopes)", "MS_GRAPH_SCOPES", "text", { placeholder: "Mail.Read Calendars.ReadWrite offline_access", help: "Where to find it: the app → API permissions. Space-separated." }),
+      plain("site_url", "SharePoint site URL", "SHAREPOINT_SITE_URL", "url", { placeholder: "https://strategicincomegroup.sharepoint.com/sites/SIGFiles", help: "Where to find it: open the SIG Files site in SharePoint and copy the address up to the site name. Cloud shows this site's document libraries." }),
+      plain("clients_library", "Clients library name", "SHAREPOINT_CLIENTS_LIBRARY", "text", { placeholder: "Clients", help: "SIG setting. The document library on that site that holds one folder per client (default: Clients)." }),
     ],
   },
   // ── Google ──

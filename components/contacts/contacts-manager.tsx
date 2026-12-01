@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { FieldSelect } from "@/components/ui/field-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataView, type DataColumn } from "@/components/dashboard/collection";
+import { ClientFolderPanel } from "@/components/cloud/client-folder-panel";
 import { ContactFormFields, BLANK_CONTACT, type ContactFormData } from "./contact-form-fields";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
 import { RedtailSyncPanel } from "@/components/contacts/redtail-sync-panel";
@@ -545,14 +546,17 @@ export function ContactsManager({ initialType = "contact", staff = [] }: { initi
           </>
         }
         preview={(c, close) => (
-          <ContactDetail
-            c={c}
-            ownerName={staffName(ownerId(c))}
-            customFields={customFields}
-            onEdit={() => { close(); openEdit(c); }}
-            onDelete={() => { close(); setDeleteConfirm(c); }}
-            onConvert={() => { setConvertContact(c); setConvertMsg(null); }}
-          />
+          <>
+            <ContactDetail
+              c={c}
+              ownerName={staffName(ownerId(c))}
+              customFields={customFields}
+              onEdit={() => { close(); openEdit(c); }}
+              onDelete={() => { close(); setDeleteConfirm(c); }}
+              onConvert={() => { setConvertContact(c); setConvertMsg(null); }}
+            />
+            <ClientFolderPanel contactId={c.id} />
+          </>
         )}
         empty={
           <span>

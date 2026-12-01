@@ -138,6 +138,9 @@ Areas: **meta** (everyone who can connect), **contacts**, **forms**, **bookings*
 | `sig_birthdays_overview` (settings, rules, upcoming birthdays with email / text / gift status, templates, the exact Redtail categories to use) | read |
 | `sig_birthday_rule_upsert` (who gets an email / text / mailed gift by category, status, marital status or tag, and how many days before) | write |
 | `sig_birthday_rule_delete` | high |
+| `sig_cloud_search` (search SIG's SharePoint libraries and the caller's OneDrive; needs Microsoft 365 connected on the Cloud page) | read |
+| `sig_cloud_list` (list libraries, or a folder's contents) | read |
+| `sig_client_folder_get` (a contact's SharePoint folder and its files) | read |
 | `sig_birthday_event_update` (one client this year: reschedule or skip, change template, gift type / status / mail-by / mailed / tracking, notes) | write |
 | `sig_birthday_settings_update` (on/off, send hour Arizona, planning window) | write |
 | `sig_birthday_templates_get` | read |

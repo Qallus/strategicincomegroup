@@ -270,3 +270,24 @@ Run `supabase/migrations/202612010270_birthdays.sql`. It creates the settings, r
 | `birthdays` | `node scripts/birthday-cron.mjs` | `0 * * * *` (hourly: plans upcoming birthdays; sends what's due at or after the send hour; nothing is sent twice) |
 
 **Run now** on the Birthdays page does the same immediately (and sends due items even before the send hour).
+
+## 12. Cloud (Dashboard → Cloud: SharePoint / OneDrive)
+
+Cloud shows SIG's SharePoint site ("SIG Files") and each person's own OneDrive. SharePoint holds the only copy of every file: the dashboard stores nothing but which folder belongs to which client. Every call runs as the signed-in person's own Microsoft 365 account (delegated permissions), so Cloud shows exactly what Microsoft 365 lets them see.
+
+### One-time setup (Microsoft 365 admin)
+
+1. **Microsoft Entra admin center → App registrations →** the SIG app (the same one as Credentials → Microsoft).
+2. **Authentication → Web → Redirect URIs:** add `https://app.strategicincomegroup.com/api/microsoft/callback` (and `http://localhost:3011/api/microsoft/callback` for local development).
+3. **API permissions → Add → Microsoft Graph → Delegated:** `User.Read`, `Files.ReadWrite.All`, `Sites.ReadWrite.All`, `offline_access`. Then **Grant admin consent for SIG**.
+4. **Dashboard → Credentials → Microsoft:** Directory (tenant) ID, Application (client) ID, Client secret Value, **SharePoint site URL** (e.g. `https://strategicincomegroup.sharepoint.com/sites/SIGFiles`) and **Clients library name** (default `Clients`).
+
+### Migration
+
+Run `supabase/migrations/202612010280_cloud.sql` (tables `microsoft_connections` and `cloud_client_folders`; server-only).
+
+### Using it
+
+- Each staff member opens **Cloud** once and clicks **Connect Microsoft 365**. Refresh tokens are stored encrypted with `CREDENTIALS_MASTER_KEY`, so that key must be set in Coolify.
+- Client folders are named `Last, First – RedtailID` in the Clients library. Each contact shows its folder (create, link, upload, unlink). After the Dropbox migration, **Cloud → Clients → Suggest links** matches folders to contacts in bulk.
+- Deletes go to the SharePoint recycle bin. Share links are organization-only.

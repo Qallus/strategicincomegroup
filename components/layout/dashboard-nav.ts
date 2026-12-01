@@ -36,7 +36,7 @@ import {
   Users,
   UsersRound,
   UserCircle,
-  Waves, Cake } from "lucide-react";
+  Waves, Cake, Cloud } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PERMISSIONS, type Permission } from "@/lib/rbac/permissions";
 
@@ -58,6 +58,7 @@ export const dashboardNav: NavEntry[] = [
     ],
   },
   { kind: "item", href: "/dashboard/bookings", label: "Bookings & Events", icon: CalendarClock },
+  { kind: "item", href: "/dashboard/cloud", label: "Cloud", icon: Cloud },
   {
     kind: "group", label: "Communications", icon: MessagesSquare, items: [
       { href: "/dashboard/emails", label: "Emails", icon: MailCheck, permission: PERMISSIONS.MANAGE_SETTINGS },
