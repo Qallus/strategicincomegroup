@@ -97,10 +97,10 @@ export function HomeSections({ posts }: { posts: Post[] }) {
             <div className="absolute bottom-0 left-1/2 h-5 w-52 -translate-x-1/2 rounded-[50%] bg-black/25 blur-md dark:bg-black/60" aria-hidden />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/team/hero/mike-gauthier-standing-cutout.webp"
+              src="/team/hero/mike-gauthier-tan-suit-cutout.webp"
               alt="Mike Gauthier, CFP®"
-              width={384}
-              height={821}
+              width={427}
+              height={1203}
               className="relative h-[460px] w-auto sm:h-[540px] lg:h-[620px]"
             />
           </div>
