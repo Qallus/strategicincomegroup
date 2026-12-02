@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/errors";
 import { NextResponse } from "next/server";
 import { requireAdminManager, requireSuperAdmin } from "@/lib/user-management/auth";
 import { ROLES } from "@/lib/rbac/roles";
@@ -19,7 +20,7 @@ const denied = (error: unknown) => {
   const msg = error instanceof Error ? error.message : "Not allowed.";
   return NextResponse.json({ error: msg }, { status: /authentication|sign in/i.test(msg) ? 401 : 403 });
 };
-const fail = (error: unknown) => NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
+const fail = (error: unknown) => NextResponse.json({ error: errorMessage(error) }, { status: 400 });
 const noStore = { headers: { "cache-control": "no-store" } };
 
 export async function GET(request: Request) {

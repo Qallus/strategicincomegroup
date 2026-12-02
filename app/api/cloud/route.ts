@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/errors";
 import { NextResponse } from "next/server";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import { connectionStatus, disconnect, GraphError } from "@/lib/microsoft/graph";
@@ -33,7 +34,7 @@ async function staff(request: Request, actionToken?: string | null) {
 
 const fail = (e: unknown) => {
   const status = e instanceof GraphError ? (e.status >= 400 && e.status < 600 ? e.status : 502) : 500;
-  return NextResponse.json({ error: e instanceof Error ? e.message : String(e), code: e instanceof GraphError ? e.code ?? null : null }, { status });
+  return NextResponse.json({ error: errorMessage(e), code: e instanceof GraphError ? e.code ?? null : null }, { status });
 };
 const need = (v: unknown, what: string) => {
   if (typeof v !== "string" || !v.trim()) throw new GraphError(`${what} is required.`, 400);

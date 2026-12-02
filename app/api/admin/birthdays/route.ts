@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/errors";
 import { NextResponse } from "next/server";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import {
@@ -25,7 +26,7 @@ function cronAuthorized(request: Request) {
   return Boolean(secret && presented && presented === secret);
 }
 
-const fail = (error: unknown, status = 400) => NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status });
+const fail = (error: unknown, status = 400) => NextResponse.json({ error: errorMessage(error) }, { status });
 
 async function staff(request: Request) {
   try {
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
   const action = String(body.action ?? "");
 
   if (action === "run" && cronAuthorized(request)) {
-    const result = await runBirthdays().catch((e) => ({ ok: false, errors: [e instanceof Error ? e.message : String(e)] }));
+    const result = await runBirthdays().catch((e) => ({ ok: false, errors: [errorMessage(e)] }));
     return NextResponse.json(result, { status: result.ok ? 200 : 500 });
   }
 

@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/errors";
 import "server-only";
 
 import { getTemplateMapping, renderTemplate, sendTemplateEmail } from "@/lib/email/templates";
@@ -473,7 +474,7 @@ export async function runBirthdays(opts: { now?: Date; force?: boolean } = {}): 
       await fn();
     } catch (error) {
       result.ok = false;
-      result.errors.push(`${step}: ${error instanceof Error ? error.message : String(error)}`);
+      result.errors.push(`${step}: ${errorMessage(error)}`);
     }
   }
   return result;
