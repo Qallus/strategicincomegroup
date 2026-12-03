@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { ROLES } from "@/lib/rbac/roles";
 import { logClientEvent } from "./access";
+import { pagesOff } from "./layouts";
 import type { AuditRow, PortalClient, PortalData, TeamChoice, TeamRole } from "./types";
 
 // Staff side of the client portal (Dashboard → Clients → Client Portal).
@@ -57,6 +58,11 @@ async function visibleContactIds(actor: Actor, contactIds: string[]): Promise<Se
   return new Set(contactIds.filter((id) => teams.get(id)?.planner?.employeeId === me.id || teams.get(id)?.csa?.employeeId === me.id));
 }
 
+/** Admins, or staff on this client's team. */
+export async function needVisible(actor: Actor, contactId: string) {
+  if (!(await visibleContactIds(actor, [contactId])).has(contactId)) throw new Error("Client not found.");
+}
+
 export function needAdmin(actor: Actor) {
   if (!isAdmin(actor)) throw new Error("Only an Admin can do that.");
 }
@@ -74,7 +80,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
   const mine = accounts.filter((a) => seen.has(a.contact_id));
   const ids = mine.map((a) => a.contact_id as string);
 
-  const [contacts, invites, teams, members, employees, aliases, settings] = await Promise.all([
+  const [contacts, invites, teams, members, employees, aliases, settings, off] = await Promise.all([
     ids.length ? db().from("contacts").select("id,first_name,last_name,email").in("id", ids).then(ok) : [],
     mine.length ? db().from("client_invitations").select("account_id,expires_at,revoked_at,sent_at,send_error,created_at").in("account_id", mine.map((a) => a.id)).order("created_at", { ascending: false }).then(ok) : [],
     teamsFor(ids),
@@ -82,6 +88,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
     db().from("employee_profiles").select("id,full_name,job_title,profile_id").order("sort_order").then(ok),
     db().from("advisor_aliases").select("name_key,redtail_name,employee_profile_id").then(ok),
     db().from("client_portal_settings").select("enabled,terms_body,terms_version").single().then(ok),
+    pagesOff(),
   ]);
   type Member = { contact_id: string; household_id: string; relationship: string | null; client_households: { name: string } | null; contacts: { first_name: string | null; last_name: string | null; email: string | null } | null };
   const people = (members ?? []) as unknown as Member[];
@@ -120,7 +127,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
     clients,
     employees: (employees ?? []).map((e) => ({ id: e.id, name: e.full_name ?? "Team member", title: e.job_title, hasLogin: Boolean(e.profile_id) })),
     aliases: [...names].map(([k, name]) => ({ name, employeeId: ((aliases ?? []).find((a) => a.name_key === k)?.employee_profile_id as string) ?? null })).sort((a, b) => a.name.localeCompare(b.name)),
-    settings: { enabled: settings!.enabled, termsBody: settings!.terms_body, termsVersion: settings!.terms_version },
+    settings: { enabled: settings!.enabled, termsBody: settings!.terms_body, termsVersion: settings!.terms_version, pagesOff: off },
     canInvite: isAdmin(actor),
     canConfigure: actor.role === ROLES.SUPER_ADMIN,
   };
@@ -139,7 +146,7 @@ export async function searchContacts(actor: Actor, q: string) {
 
 export async function auditFor(actor: Actor, accountId: string): Promise<AuditRow[]> {
   const a = await loadAccount(accountId);
-  if (!(await visibleContactIds(actor, [a.contact_id])).has(a.contact_id)) throw new Error("Client not found.");
+  await needVisible(actor, a.contact_id);
   const rows = ok(await db().from("client_audit_log").select("*").eq("contact_id", a.contact_id).order("created_at", { ascending: false }).limit(200)) ?? [];
   const ids = [...new Set(rows.map((r) => r.actor_id).filter(Boolean))];
   const people = ids.length ? ok(await db().from("profiles").select("id,full_name,email").in("id", ids)) ?? [] : [];

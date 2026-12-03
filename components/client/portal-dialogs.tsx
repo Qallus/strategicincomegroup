@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { CLIENT_PAGES } from "@/lib/client/widgets";
 import type { AuditRow, PortalClient, PortalData, PortalEmployee, TeamRole } from "@/lib/client/types";
 
 export type Post = (action: string, body?: Record<string, unknown>) => Promise<void>;
@@ -24,6 +26,7 @@ export const statusText = (c: PortalClient) =>
 const ACTIONS: Record<string, string> = {
   signed_in: "Signed in", invited: "Added to the portal", invite_emailed: "Invitation emailed", invite_canceled: "Invitation canceled",
   account_created: "Created their login", terms_accepted: "Accepted the terms", paused: "Access paused", resumed: "Access resumed",
+  previewed: "Page previewed by staff", layout_made: "Page made for this client", layout_reset: "Page set back to SIG's default", layout_client_cleared: "Client's own page changes removed",
   two_step_reset: "Two-step login reset", team_changed: "Team changed", family_linked: "Family member linked", family_unlinked: "Family member removed",
 };
 
@@ -284,6 +287,25 @@ export function Advisors({ data, post }: { data: PortalData; post: Post }) {
           />
         </div>
       )) : <p className="rounded-md border p-4 text-sm text-muted-foreground">No advisor names have come from Redtail yet. You can set each client&rsquo;s team by hand.</p>}
+    </div>
+  );
+}
+
+export function PortalPages({ data, post }: { data: PortalData; post: Post }) {
+  const [error, setError] = useState("");
+  return (
+    <div className="max-w-2xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-4">
+        <div><p className="font-semibold">Default page</p><p className="text-sm text-muted-foreground">The Overview every client starts with.</p></div>
+        <Button asChild variant="outline"><Link href="/dashboard/client-portal/layout-editor">Edit</Link></Button>
+      </div>
+      {error ? <Err>{error}</Err> : null}
+      {CLIENT_PAGES.map((p) => (
+        <div key={p.id} className="flex items-center justify-between gap-4 rounded-md border p-4">
+          <Label htmlFor={`page-${p.id}`}>{p.label}</Label>
+          <Switch id={`page-${p.id}`} checked={!data.settings.pagesOff.includes(p.id)} onCheckedChange={(on) => void post("page", { page: p.id, on }).then(() => setError("")).catch((x) => setError(msg(x)))} />
+        </div>
+      ))}
     </div>
   );
 }

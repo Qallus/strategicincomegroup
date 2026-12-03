@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { GripVertical, Settings2, Trash2 } from "lucide-react";
+import { GripVertical, Lock, LockOpen, Settings2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingDef, WidgetDef } from "@/lib/dashboard/registry";
 import type { DashboardViewer, WidgetInstance, WidgetSettings, WidgetSize } from "@/lib/dashboard/types";
@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useOptionalDashboard } from "./dashboard-context";
 import { widgetComponent } from "./widgets";
 
 const SIZE_LABEL: Record<WidgetSize, string> = { s: "S", m: "M", l: "L" };
@@ -124,6 +125,8 @@ export function WidgetFrame({
   className?: string;
 }) {
   const Component = widgetComponent(widget.kind);
+  const dash = useOptionalDashboard();
+  const locked = Boolean(dash?.locked.includes(widget.kind));
   const hasSettings = (def.settings ?? []).some((s) => !s.adminOnly || viewer.isAdmin);
   const onSettingsChange = React.useCallback((patch: WidgetSettings) => onSettings(patch), [onSettings]);
 
@@ -168,9 +171,16 @@ export function WidgetFrame({
               </PopoverContent>
             </Popover>
           ) : null}
-          <button type="button" onClick={onRemove} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Remove ${def.title}`}>
+          {dash?.toggleLock ? (
+            <button type="button" onClick={() => dash.toggleLock!(widget.kind)} aria-pressed={locked} className={cn("flex h-7 w-7 items-center justify-center rounded-md hover:bg-muted", locked ? "text-brand-gold" : "text-muted-foreground")} aria-label={`Lock ${def.title}`} title={locked ? "Locked: the client can't remove this" : "Lock this card"}>
+              {locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+            </button>
+          ) : locked ? (
+            <span className="flex h-7 w-7 items-center justify-center text-muted-foreground" title="SIG keeps this card on your page"><Lock className="h-3.5 w-3.5" aria-label="Always shown" /></span>
+          ) : null}
+          {locked ? null : <button type="button" onClick={onRemove} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Remove ${def.title}`}>
             <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          </button>}
         </div>
       ) : null}
       <div className={cn("min-h-0 flex-1", customizing && "pointer-events-none select-none opacity-80")} aria-hidden={customizing || undefined}>

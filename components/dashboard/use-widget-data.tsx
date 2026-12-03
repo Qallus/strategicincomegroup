@@ -18,6 +18,8 @@ class DataStore {
   private queue = new Map<string, WidgetDataRequest>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   token = "";
+  /** Where card data comes from. null = only the data the page came with (previews). */
+  endpoint: string | null = "/api/dashboard/data";
 
   constructor(seed: Record<string, WidgetDataResult> = {}) {
     const now = Date.now();
@@ -50,6 +52,10 @@ class DataStore {
   /** Queue a fetch. Without `force`, a fresh entry (younger than maxAgeMs) is reused. */
   request(req: WidgetDataRequest, opts: { force?: boolean; maxAgeMs?: number } = {}) {
     const cur = this.entries.get(req.id);
+    if (this.endpoint === null) {
+      if (!cur?.result) this.set(req.id, { result: { ok: false, error: "Not shown in a preview.", status: 0 } });
+      return;
+    }
     if (cur?.inflight) return;
     if (!opts.force && cur?.result && Date.now() - cur.updatedAt < (opts.maxAgeMs ?? 30_000)) return;
     this.queue.set(req.id, req);
@@ -72,7 +78,7 @@ class DataStore {
     for (let i = 0; i < batch.length; i += 40) {
       const chunk = batch.slice(i, i + 40);
       try {
-        const res = await fetch("/api/dashboard/data", {
+        const res = await fetch(this.endpoint!, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(this.token ? { "x-sig-action-token": this.token } : {}) },
           body: JSON.stringify({ requests: chunk, actionToken: this.token || undefined }),
@@ -95,10 +101,11 @@ class DataStore {
 
 const StoreContext = React.createContext<DataStore | null>(null);
 
-export function DashboardDataProvider({ seed, children }: { seed?: Record<string, WidgetDataResult>; children: React.ReactNode }) {
+export function DashboardDataProvider({ seed, endpoint = "/api/dashboard/data", children }: { seed?: Record<string, WidgetDataResult>; endpoint?: string | null; children: React.ReactNode }) {
   const token = useDashboardActionToken();
   const [store] = React.useState(() => new DataStore(seed));
   store.token = token;
+  store.endpoint = endpoint;
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
 

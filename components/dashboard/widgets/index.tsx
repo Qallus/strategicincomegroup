@@ -13,6 +13,7 @@ const Stat = d(() => import("./stat"));
 const Tasks = d(() => import("./tasks"));
 const Inbox = d(() => import("./inbox"));
 const Calendar = d(() => import("./calendar"));
+const ClientCard = d(() => import("./client-cards"));
 const Markets = d(() => import("./markets"));
 
 export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
@@ -52,5 +53,6 @@ export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
 
 export function widgetComponent(kind: string): ComponentType<WidgetProps> | null {
   if (kind.startsWith("stat_")) return Stat;
+  if (kind.startsWith("c_")) return ClientCard;
   return WIDGET_COMPONENTS[kind] ?? null;
 }

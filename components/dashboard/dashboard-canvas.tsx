@@ -43,7 +43,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DashboardDataProvider } from "./use-widget-data";
-import { DashboardActionsProvider, type DashboardActions } from "./dashboard-context";
+import { DashboardActionsProvider, type ClientCanvas, type DashboardActions } from "./dashboard-context";
 import { DashboardRowView, type RowOps } from "./dashboard-row";
 import { AddCardSheet } from "./add-card-sheet";
 import { GetStartedWizard } from "./get-started-wizard";
@@ -63,18 +63,21 @@ function findRowOf(layout: DashboardLayout, widgetId: string): DashboardRow | un
   return layout.rows.find((r) => r.widgets.some((w) => w.id === widgetId));
 }
 
-export function DashboardCanvas({ viewer, initialPrefs, seed }: { viewer: DashboardViewer; initialPrefs: DashboardPrefs; seed: Record<string, WidgetDataResult> }) {
+export function DashboardCanvas({ viewer, initialPrefs, seed, client }: { viewer: DashboardViewer; initialPrefs: DashboardPrefs; seed: Record<string, WidgetDataResult>; client?: ClientCanvas }) {
   return (
-    <DashboardDataProvider seed={seed}>
-      <Canvas viewer={viewer} initialPrefs={initialPrefs} />
+    <DashboardDataProvider seed={seed} endpoint={client ? client.dataUrl : undefined}>
+      <Canvas viewer={viewer} initialPrefs={initialPrefs} client={client} />
     </DashboardDataProvider>
   );
 }
 
-function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPrefs: DashboardPrefs }) {
+function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; initialPrefs: DashboardPrefs; client?: ClientCanvas }) {
   const token = useDashboardActionToken();
   const [layout, setLayout] = React.useState<DashboardLayout>(initialPrefs.layout);
-  const [customizing, setCustomizing] = React.useState(false);
+  const [customizing, setCustomizing] = React.useState(client?.mode === "edit");
+  const [locked, setLocked] = React.useState<string[]>(client?.locked ?? []);
+  const [saveError, setSaveError] = React.useState("");
+  const readOnly = client?.mode === "preview";
   const [save, setSave] = React.useState<SaveState>("idle");
   const [addCard, setAddCard] = React.useState<{ open: boolean; rowId: string | null }>({ open: false, rowId: null });
   const [wizard, setWizard] = React.useState(false);
@@ -93,25 +96,43 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = React.useRef(layout);
   latest.current = layout;
+  const latestLocked = React.useRef(locked);
+  latestLocked.current = locked;
+  const version = React.useRef(client?.version ?? 0);
+  const busy = React.useRef(false);
+  const layoutUrl = client?.layoutUrl ?? "/api/me/dashboard-layout";
 
   const flush = React.useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
-    if (!dirty.current) return;
+    if (!dirty.current || readOnly) return;
+    // Client layouts carry a version number, so two saves must never overlap.
+    if (client && busy.current) {
+      saveTimer.current = setTimeout(() => void flush(), 300);
+      return;
+    }
+    busy.current = true;
     dirty.current = false;
     setSave("saving");
     try {
-      const res = await fetch("/api/me/dashboard-layout", {
+      const res = await fetch(layoutUrl, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "x-sig-action-token": token },
-        body: JSON.stringify({ layout: latest.current, actionToken: token }),
+        body: JSON.stringify({ layout: latest.current, actionToken: token, ...(client ? { version: version.current, locked: latestLocked.current } : {}) }),
         keepalive: true,
       });
+      if (client) {
+        const j = (await res.json().catch(() => ({}))) as { version?: number; error?: string };
+        if (res.ok && typeof j.version === "number") version.current = j.version;
+        setSaveError(res.ok ? "" : j.error ?? "That change wasn't saved. Please refresh the page.");
+      }
       setSave(res.ok ? "saved" : "error");
     } catch {
       setSave("error");
+    } finally {
+      busy.current = false;
     }
-  }, [token]);
+  }, [token, client, readOnly, layoutUrl]);
 
   const update = React.useCallback(
     (fn: (l: DashboardLayout) => DashboardLayout, opts: { immediate?: boolean } = {}) => {
@@ -141,6 +162,7 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
 
   // ⌘K / Ctrl+K opens search.
   React.useEffect(() => {
+    if (client) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -149,7 +171,7 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [client]);
 
   // ── Layout operations ──
   const mapWidgets = (l: DashboardLayout, fn: (w: DashboardRow["widgets"][number]) => DashboardRow["widgets"][number] | null): DashboardLayout => ({
@@ -195,6 +217,36 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
     update(() => clean, { immediate: true });
   };
 
+  /** Client layouts: go back one level (theirs → staff's → SIG default). */
+  const resetClient = async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    if (busy.current) return setTimeout(() => void resetClient(), 300);
+    dirty.current = false;
+    busy.current = true;
+    setSave("saving");
+    try {
+      const res = await fetch(layoutUrl, { method: "POST", headers: { "Content-Type": "application/json", "x-sig-action-token": token }, body: JSON.stringify({ action: "reset", actionToken: token }) });
+      const j = (await res.json().catch(() => ({}))) as { layout?: DashboardLayout; version?: number; locked?: string[]; error?: string };
+      if (!res.ok || !j.layout) throw new Error(j.error ?? "Couldn't reset. Please refresh the page.");
+      version.current = j.version ?? 0;
+      setLocked(j.locked ?? []);
+      setLayout(j.layout);
+      setSaveError("");
+      setSave("saved");
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Couldn't reset.");
+      setSave("error");
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const toggleLock = React.useCallback((kind: string) => {
+    setLocked((l) => (l.includes(kind) ? l.filter((k) => k !== kind) : [...l, kind]));
+    update((l) => ({ ...l }));
+  }, [update]);
+
   const dismissGetStarted = React.useCallback(() => {
     update((l) => ({ ...l, rows: l.rows.map((r) => ({ ...r, widgets: r.widgets.filter((w) => w.kind !== "get_started") })).filter((r) => r.widgets.length || r.kind !== "strip") }), { immediate: true });
     void fetch("/api/me/dashboard-layout", {
@@ -219,8 +271,11 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
       dismissGetStarted,
       whatsNewVersion,
       bumpWhatsNew: () => setWhatsNewVersion((v) => v + 1),
+      locked,
+      toggleLock: client?.mode === "edit" ? toggleLock : undefined,
+      readOnly,
     }),
-    [viewer, customizing, ops, dismissGetStarted, whatsNewVersion],
+    [viewer, customizing, ops, dismissGetStarted, whatsNewVersion, locked, client, toggleLock, readOnly],
   );
 
   // ── Drag and drop ──
@@ -329,9 +384,9 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-navy dark:text-brand-gold">Strategic Income Group</p>
-            <h1 className="mt-1 truncate font-serif text-[1.75rem] leading-tight tracking-tight sm:text-4xl">{greeting(firstName, hour)}</h1>
+            <h1 className="mt-1 truncate font-serif text-[1.75rem] leading-tight tracking-tight sm:text-4xl">{client?.heading ?? (client && !firstName ? "Welcome" : greeting(firstName, hour))}</h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {readOnly ? null : <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 inline-flex min-w-[4.5rem] items-center justify-end gap-1 text-[11px] text-muted-foreground" aria-live="polite">
               {save === "saving" ? <><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Saving</> : save === "saved" ? <><Check className="h-3 w-3 text-brand-sage" aria-hidden /> Saved</> : save === "error" ? <><CloudOff className="h-3 w-3 text-destructive" aria-hidden /> Not saved</> : null}
             </span>
@@ -358,7 +413,11 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              {client ? (
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem onSelect={() => setConfirm({ kind: "reset" })}><RotateCcw aria-hidden /> {client.resetLabel}</DropdownMenuItem>
+                </DropdownMenuContent>
+              ) : <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="text-xs">Layout</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => setConfirm({ kind: "reset" })}><Sparkles aria-hidden /> Standard layout</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setConfirm({ kind: "blank" })}><SquareDashed aria-hidden /> Blank canvas</DropdownMenuItem>
@@ -372,10 +431,12 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
                 ) : null}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setConfirm({ kind: "reset" })} className="text-destructive focus:text-destructive"><RotateCcw aria-hidden /> Reset to Standard</DropdownMenuItem>
-              </DropdownMenuContent>
+              </DropdownMenuContent>}
             </DropdownMenu>
-          </div>
+          </div>}
         </header>
+
+        {saveError ? <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{saveError}</p> : null}
 
         {customizing ? (
           <div className="sig-pop sticky top-[4.5rem] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-gold/40 bg-background/85 px-3 py-2.5 shadow-lg backdrop-blur-xl sm:px-4">
@@ -385,7 +446,7 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
               <Plus className="h-3.5 w-3.5" /> Add row
             </Button>
             <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setConfirm({ kind: "reset" })}>
-              <RotateCcw className="h-3.5 w-3.5" /> Reset to Standard
+              <RotateCcw className="h-3.5 w-3.5" /> {client?.resetLabel ?? "Reset to Standard"}
             </Button>
             <Button size="sm" className="rounded-lg bg-brand-gold text-brand-navy-deep hover:bg-brand-gold/90" onClick={() => { void flush(); setCustomizing(false); }}>
               <Check className="h-3.5 w-3.5" /> Done
@@ -393,7 +454,7 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
           </div>
         ) : null}
 
-        {empty && !customizing ? (
+        {empty && !customizing && !client ? (
           <div className="sig-dash-card sig-dash-hero sig-card-in flex flex-col items-center gap-4 px-6 py-14 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-lg dark:bg-brand-gold dark:text-brand-navy-deep">
               <Wand2 className="h-6 w-6" aria-hidden />
@@ -428,7 +489,7 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
           </DragOverlay>
         </DndContext>
 
-        {hiddenRows.length && !customizing ? (
+        {hiddenRows.length && !customizing && !readOnly ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
             <span>Hidden rows:</span>
             {hiddenRows.map((r) => (
@@ -441,31 +502,32 @@ function Canvas({ viewer, initialPrefs }: { viewer: DashboardViewer; initialPref
       </div>
 
       <AddCardSheet open={addCard.open} onOpenChange={(v) => setAddCard((s) => ({ ...s, open: v }))} viewer={viewer} layout={layout} targetRowId={addCard.rowId} onAdd={addWidget} />
-      <GetStartedWizard open={wizard} onOpenChange={setWizard} viewer={viewer} onCreate={applyLayout} />
+      {client ? null : <><GetStartedWizard open={wizard} onOpenChange={setWizard} viewer={viewer} onCreate={applyLayout} />
       <AllFeaturesSheet open={features} onOpenChange={setFeatures} permissions={viewer.permissions} />
       <CommandSearch
         open={search}
         onOpenChange={setSearch}
         permissions={viewer.permissions}
         onAction={(a) => (a === "add_card" ? setAddCard({ open: true, rowId: null }) : a === "wizard" ? setWizard(true) : setFeatures(true))}
-      />
+      /></>}
       {viewer.isSuperAdmin ? <PostUpdateDialog open={postUpdate} onOpenChange={setPostUpdate} onPosted={() => setWhatsNewVersion((v) => v + 1)} /> : null}
       <ConfirmDialog
         open={Boolean(confirm)}
         onOpenChange={(v) => !v && setConfirm(null)}
-        title={confirm?.kind === "delete_row" ? "Delete this row?" : confirm?.kind === "blank" ? "Start from a blank canvas?" : "Reset to the Standard layout?"}
+        title={confirm?.kind === "delete_row" ? "Delete this row?" : confirm?.kind === "blank" ? "Start from a blank canvas?" : client ? `${client.resetLabel}?` : "Reset to the Standard layout?"}
         description={
           confirm?.kind === "delete_row"
             ? "The row and its cards are removed from your dashboard. You can add them back from Add card."
             : confirm?.kind === "blank"
               ? "Every row is removed so you can build your own with the Get Started wizard."
-              : "Your rows, cards and settings are replaced with the Standard dashboard."
+              : client ? client.resetText : "Your rows, cards and settings are replaced with the Standard dashboard."
         }
         confirmLabel={confirm?.kind === "delete_row" ? "Delete row" : confirm?.kind === "blank" ? "Clear dashboard" : "Reset"}
         destructive
         onConfirm={() => {
           if (!confirm) return;
           if (confirm.kind === "delete_row") update((l) => ({ ...l, rows: l.rows.filter((r) => r.id !== confirm.rowId) }), { immediate: true });
+          else if (client) void resetClient();
           else if (confirm.kind === "blank") { applyLayout({ ...blankLayout(), view: layout.view }); setWizard(true); }
           else applyLayout({ ...standardLayout(), view: layout.view });
         }}

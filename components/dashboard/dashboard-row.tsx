@@ -10,6 +10,7 @@ import { WIDGET_MAP } from "@/lib/dashboard/registry";
 import type { DashboardRow, DashboardView, DashboardViewer, RowKind, WidgetInstance, WidgetSettings, WidgetSize } from "@/lib/dashboard/types";
 import { Carousel, CarouselArrows, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { Input } from "@/components/ui/input";
+import { useOptionalDashboard } from "./dashboard-context";
 import { WidgetFrame } from "./widget-frame";
 
 // One dashboard row. Rows view = a single swipeable Embla track (arrows, edge fades, hide
@@ -105,6 +106,10 @@ export function DashboardRowView({
   const headingId = `row-h-${row.id}`;
   const quiet = row.kind === "toolbar" || row.kind === "strip";
 
+  // A row holding a locked card can't be hidden or deleted (the server checks too).
+  const dash = useOptionalDashboard();
+  const fixed = Boolean(dash && !dash.toggleLock && row.widgets.some((w) => dash.locked.includes(w.kind)));
+
   if (row.hidden && !customizing) return null;
 
   // ── Customize mode ──
@@ -146,7 +151,7 @@ export function DashboardRowView({
             <button type="button" onClick={() => ops.addCard(row.id)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
               <Plus className="h-3.5 w-3.5" aria-hidden /> Add card
             </button>
-            <button
+            {fixed ? null : <><button
               type="button"
               onClick={() => ops.setHidden(row.id, !row.hidden)}
               className={cn("inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium hover:bg-muted", row.hidden ? "text-brand-gold" : "text-muted-foreground hover:text-foreground")}
@@ -156,7 +161,7 @@ export function DashboardRowView({
             </button>
             <button type="button" onClick={() => ops.remove(row.id)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete row ${row.title}`}>
               <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            </button></>}
           </div>
         </div>
         <RowDropZone row={row}>
@@ -214,7 +219,7 @@ export function DashboardRowView({
         <span className="hidden text-xs text-muted-foreground sm:inline">{row.widgets.length}</span>
         <div className="ml-auto flex items-center gap-1.5">
           {!row.collapsed ? arrows : null}
-          <button
+          {fixed || dash?.readOnly ? null : <button
             type="button"
             onClick={() => ops.setHidden(row.id, true)}
             className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
@@ -222,12 +227,12 @@ export function DashboardRowView({
             title="Hide row"
           >
             <EyeOff className="h-3.5 w-3.5" />
-          </button>
+          </button>}
         </div>
       </div>
     );
 
-  const quietHide = quiet ? (
+  const quietHide = quiet && !fixed && !dash?.readOnly ? (
     <button
       type="button"
       onClick={() => ops.setHidden(row.id, true)}

@@ -1,17 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Mail, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Ban, Eye, LayoutGrid, Mail, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataView, type DataColumn } from "@/components/dashboard/collection";
+import { DataView, type DataAction, type DataColumn } from "@/components/dashboard/collection";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
-import { Advisors, ClientDialog, Err, InviteDialog, PortalSettings, ResetDialog, msg, statusText, type Post } from "@/components/client/portal-dialogs";
+import { Advisors, ClientDialog, Err, InviteDialog, PortalPages, PortalSettings, ResetDialog, msg, statusText, type Post } from "@/components/client/portal-dialogs";
 import type { PortalClient, PortalData } from "@/lib/client/types";
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—");
 const names = (list: (string | undefined)[]) => [...new Set(list.filter(Boolean) as string[])].sort().map((n) => ({ value: n, label: n }));
 
 export function ClientPortalManager() {
+  const router = useRouter();
   const token = useDashboardActionToken();
   const [data, setData] = useState<PortalData | null>(null);
   const [error, setError] = useState("");
@@ -62,6 +64,11 @@ export function ClientPortalManager() {
     { id: "seen", label: "Last seen", width: 130, sort: (c) => c.lastSeenAt, exportValue: (c) => c.lastSeenAt ?? "", cell: (c) => day(c.lastSeenAt) },
   ];
 
+  const pageActions: DataAction<PortalClient>[] = [
+    { label: "Edit their page", icon: LayoutGrid, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/layout-editor`); } },
+  ];
+  if (canInvite) pageActions.push({ label: "Preview as client", icon: Eye, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/preview`); } });
+
   return (
     <div className="space-y-4">
       {error ? <Err>{error}</Err> : null}
@@ -74,6 +81,7 @@ export function ClientPortalManager() {
         {canInvite ? (
           <TabsList>
             <TabsTrigger value="clients">Clients</TabsTrigger>
+            <TabsTrigger value="pages">Pages</TabsTrigger>
             <TabsTrigger value="advisors">Advisor names</TabsTrigger>
             {data.canConfigure ? <TabsTrigger value="settings">Settings</TabsTrigger> : null}
           </TabsList>
@@ -111,16 +119,17 @@ export function ClientPortalManager() {
             ]}
             onOpen={(c) => setOpenId(c.id)}
             add={canInvite ? { label: "Invite client", onClick: () => setInviting(true) } : undefined}
-            actions={canInvite ? [
+            actions={[...pageActions, ...(canInvite ? [
               { label: "Resend invite", icon: Mail, show: (s) => s.every((c) => c.status === "invited"), run: (s) => each(s, "resend", "Invitation sent.") },
               { label: "Cancel invite", icon: Ban, show: (s) => s.every((c) => c.status === "invited"), run: (s) => each(s, "revoke", "Invitation canceled.") },
               { label: "Pause", icon: Pause, show: (s) => s.every((c) => c.status === "active"), run: (s) => each(s, "pause", "Paused.") },
               { label: "Resume", icon: Play, show: (s) => s.every((c) => c.status === "paused"), run: (s) => each(s, "resume", "Resumed.") },
               { label: "Reset two-step login", icon: ShieldAlert, single: true, show: (s) => s[0]?.status === "active", run: (s) => { setResetting(s[0]); } },
-            ] : []}
+            ] satisfies DataAction<PortalClient>[] : [])]}
             empty={canInvite ? "No clients yet. Invite a test client to try the portal." : "No clients are assigned to you yet."}
           />
         </TabsContent>
+        <TabsContent value="pages" className="mt-4"><PortalPages data={data} post={post} /></TabsContent>
         <TabsContent value="advisors" className="mt-4"><Advisors data={data} post={post} /></TabsContent>
         {data.canConfigure ? <TabsContent value="settings" className="mt-4"><PortalSettings data={data} post={post} /></TabsContent> : null}
       </Tabs>

@@ -2,7 +2,7 @@
 // Pure (no server code) so the client can run the same rules before saving.
 
 import { ROW_KINDS, WIDGET_MAP, hasAccess } from "./registry";
-import type { DashboardLayout, DashboardRow, DashboardViewer, RowKind, WidgetInstance, WidgetSettings, WidgetSize } from "./types";
+import type { AccessViewer, DashboardLayout, DashboardRow, RowKind, WidgetInstance, WidgetSettings, WidgetSize } from "./types";
 
 const MAX_ROWS = 30;
 const MAX_WIDGETS_PER_ROW = 40;
@@ -25,7 +25,7 @@ function cleanSettings(raw: unknown): WidgetSettings {
 
 export function sanitizeLayout(
   raw: unknown,
-  viewer: Pick<DashboardViewer, "permissions" | "isAdmin" | "isSuperAdmin" | "isStaff">,
+  viewer: AccessViewer,
   fallback: () => DashboardLayout,
 ): DashboardLayout {
   if (!raw || typeof raw !== "object") return sanitizeLayout(fallback(), viewer, () => ({ version: 1, mode: "blank", view: "rows", rows: [] }));

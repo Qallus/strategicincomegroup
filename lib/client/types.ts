@@ -23,8 +23,12 @@ export type PortalData = {
   clients: PortalClient[];
   employees: PortalEmployee[];
   aliases: { name: string; employeeId: string | null }[];
-  settings: { enabled: boolean; termsBody: string; termsVersion: number };
+  settings: { enabled: boolean; termsBody: string; termsVersion: number; pagesOff: string[] };
   canInvite: boolean;
   canConfigure: boolean;
 };
 export type AuditRow = { id: number; action: string; actor: string; details: Record<string, unknown>; at: string };
+
+export type TeamCard = { role: TeamRole; name: string; title: string | null; photo: string | null; phone: string | null; email: string | null; bookingHref: string | null };
+export type EventCard = { title: string; href: string; startAt: string; timezone: string; place: string | null };
+export type ArticleCard = { title: string; href: string; date: string; minutes: number; image: string | null; excerpt: string };

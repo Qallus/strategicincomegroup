@@ -18,6 +18,24 @@ export type DashboardActions = {
   /** Bumped after a post / dismissal so dependent cards refetch. */
   whatsNewVersion: number;
   bumpWhatsNew: () => void;
+  /** Card kinds a client may not hide or remove. */
+  locked: string[];
+  /** Only while staff edit a client layout. */
+  toggleLock?: (kind: string) => void;
+  readOnly?: boolean;
+};
+
+/** How the canvas behaves outside the team dashboard. Leave out for the normal team dashboard. */
+export type ClientCanvas = {
+  /** "client" = their own page; "edit" = staff designing a layout; "preview" = read-only. */
+  mode: "client" | "edit" | "preview";
+  layoutUrl: string;
+  dataUrl: string | null;
+  version: number;
+  locked: string[];
+  heading?: string;
+  resetLabel: string;
+  resetText: string;
 };
 
 const Ctx = React.createContext<DashboardActions | null>(null);

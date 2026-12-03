@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { errorMessage } from "@/lib/errors";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import { addFamily, auditFor, portalData, removeFamily, resetTwoStep, saveAlias, saveSettings, searchContacts, setPaused, setTeam } from "@/lib/client/admin";
+import { clearClientOwn, setPage } from "@/lib/client/layouts";
 import { inviteClient, resendInvite, revokeInvite } from "@/lib/client/invites";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
       case "family_add": await addFamily(me, s("id"), s("contactId"), s("relationship")); break;
       case "family_remove": await removeFamily(me, s("id"), s("contactId")); break;
       case "alias": await saveAlias(me, s("name"), s("employeeId") || null); break;
+      case "page": await setPage(me, s("page"), b.on === true); break;
+      case "layout_clear_own": await clearClientOwn(me, s("id")); break;
       case "settings": await saveSettings(me, { enabled: b.enabled === true, termsBody: s("termsBody") }); break;
       default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });
     }

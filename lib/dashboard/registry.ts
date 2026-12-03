@@ -49,10 +49,11 @@ import {
   Contact,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { CLIENT_WIDGETS } from "@/lib/client/widgets";
 import { PERMISSIONS, type Permission } from "@/lib/rbac/permissions";
-import type { DashboardViewer, RowKind, WidgetSettings, WidgetSize } from "./types";
+import type { AccessViewer, RowKind, WidgetSettings, WidgetSize } from "./types";
 
-export type WidgetCategory = "stats" | "communications" | "calendar" | "markets" | "tools" | "insights" | "crm" | "admin";
+export type WidgetCategory = "stats" | "communications" | "calendar" | "markets" | "tools" | "insights" | "crm" | "admin" | "client";
 
 export const CATEGORIES: { id: WidgetCategory; label: string }[] = [
   { id: "stats", label: "Stats" },
@@ -63,12 +64,18 @@ export const CATEGORIES: { id: WidgetCategory; label: string }[] = [
   { id: "insights", label: "Content & insights" },
   { id: "crm", label: "CRM" },
   { id: "admin", label: "Admin" },
+  { id: "client", label: "Client" },
 ];
 
-/** "staff" = any non self-serve role; "admin" = admin + super admin. */
-export type Access = "all" | "staff" | "admin" | "super_admin" | Permission;
+/** "client" = SIG clients only; "everyone" = clients and the team; "all" = everyone on the team dashboard;
+ *  "staff" = any non self-serve role; "admin" = admin + super admin. */
+export type Access = "all" | "everyone" | "client" | "staff" | "admin" | "super_admin" | Permission;
 
-export function hasAccess(viewer: Pick<DashboardViewer, "permissions" | "isAdmin" | "isSuperAdmin" | "isStaff">, access: Access | undefined): boolean {
+export function hasAccess(viewer: AccessViewer, access: Access | undefined): boolean {
+  if (access === "everyone") return true;
+  // Clients never get a team card, and the team never gets a client card.
+  if (access === "client") return viewer.isClient === true;
+  if (viewer.isClient) return false;
   if (!access || access === "all") return true;
   if (access === "staff") return viewer.isStaff;
   if (access === "admin") return viewer.isAdmin;
@@ -153,7 +160,7 @@ export const WIDGETS: WidgetDef[] = [
   },
   {
     kind: "clock", title: "Date & time", description: "Today's date and a live clock.", icon: Clock,
-    category: "tools", sizes: ["s", "m"], defaultSize: "s",
+    category: "tools", sizes: ["s", "m"], defaultSize: "s", access: "everyone",
     defaultSettings: { seconds: false, hour12: true },
     settings: [{ key: "seconds", label: "Show seconds", type: "switch" }, { key: "hour12", label: "12-hour clock", type: "switch" }],
   },
@@ -345,11 +352,14 @@ export const WIDGETS: WidgetDef[] = [
     kind: "agenda", title: "Today's agenda", description: "Everything on your calendar today.", icon: LayoutList,
     category: "calendar", sizes: ["m", "l"], defaultSize: "m", dataKey: "calendar", defaultSettings: { agendaOnly: true },
   },
+
+  // ── Client portal (/client) ──
+  ...CLIENT_WIDGETS,
 ];
 
 export const WIDGET_MAP: Record<string, WidgetDef> = Object.fromEntries(WIDGETS.map((w) => [w.kind, w]));
 
-export function widgetsFor(viewer: Pick<DashboardViewer, "permissions" | "isAdmin" | "isSuperAdmin" | "isStaff">): WidgetDef[] {
+export function widgetsFor(viewer: AccessViewer): WidgetDef[] {
   return WIDGETS.filter((w) => hasAccess(viewer, w.access));
 }
 

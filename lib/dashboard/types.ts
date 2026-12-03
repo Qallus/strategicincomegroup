@@ -48,7 +48,12 @@ export type DashboardViewer = {
   isSuperAdmin: boolean;
   /** Not a self-serve role (participant / facilitator). */
   isStaff: boolean;
+  /** A SIG client in /client. Clients only ever get cards with access "client" or "everyone". */
+  isClient?: boolean;
 };
+
+/** What a layout is checked against. */
+export type AccessViewer = Pick<DashboardViewer, "permissions" | "isAdmin" | "isSuperAdmin" | "isStaff" | "isClient">;
 
 /** Everything else the dashboard keeps in dashboard_preferences. */
 export type DashboardPrefs = {
