@@ -25,7 +25,7 @@ export function ClientMessages({ first, live = true }: { first: MessagePage | nu
         <Thread
           side="client" first={first} load={load} live={live}
           send={(body, file) => postForm(API, { body, ...(file ? { file } : {}) })}
-          onSeen={() => void clientPost(API, { action: "read" }).then(() => window.dispatchEvent(new Event(COUNTS_CHANGED))).catch(() => {})}
+          onSeen={(id) => void clientPost(API, { action: "read", id }).then(() => window.dispatchEvent(new Event(COUNTS_CHANGED))).catch(() => {})}
           openFile={(id) => { window.open(`/api/client/documents/${id}`, "_blank", "noopener"); }}
           empty="No messages yet. Say hello to your team."
           note={`Not for emergencies, or to buy, sell or move money. Call ${CONTACT.phone} for those.`}

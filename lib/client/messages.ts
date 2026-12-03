@@ -46,9 +46,6 @@ const clean = (body: string, file: File_) => {
   if (text.length > 5000) throw new ClientApiError("That message is too long. Please split it in two.", 400);
   return text;
 };
-async function markRead(contactId: string, profileId: string) {
-  ok(await db().from("client_message_reads").upsert({ contact_id: contactId, profile_id: profileId, last_read_at: new Date().toISOString() }));
-}
 
 // ── Client ───────────────────────────────────────────────────────────────────
 export async function clientThread(contactId: string, before: string | null = null): Promise<MessagePage | null> {
@@ -72,7 +69,14 @@ export async function unreadForClient(contactId: string, profileId: string) {
   if (error && !notReady(error)) throw error;
   return count ?? 0;
 }
-export const readByClient = (me: ClientIdentity) => markRead(me.contactId, me.profileId);
+/** Read up to one message, by that message's own time: a wrong clock can't hide new ones, and one that just arrived stays new. */
+export async function readByClient(me: ClientIdentity, messageId: string) {
+  const m = UUID.test(messageId) ? ok(await db().from("client_messages").select("created_at").eq("id", messageId).eq("contact_id", me.contactId).maybeSingle()) : null;
+  if (!m) throw new ClientApiError("Message not found.", 404);
+  const was = ok(await db().from("client_message_reads").select("last_read_at").eq("contact_id", me.contactId).eq("profile_id", me.profileId).maybeSingle());
+  if (was && Date.parse(was.last_read_at as string) > Date.parse(m.created_at as string)) return;
+  ok(await db().from("client_message_reads").upsert({ contact_id: me.contactId, profile_id: me.profileId, last_read_at: m.created_at }));
+}
 
 export async function clientSend(me: ClientIdentity, body: string, file: File_, ip: string | null) {
   const text = clean(body, file);
@@ -84,7 +88,6 @@ export async function clientSend(me: ClientIdentity, body: string, file: File_, 
   const d = file ? await clientUpload(me, { ...file, category: "other", taskId: null }, ip) : null;
   await insert({ contactId: me.contactId, type: "client", by: me.profileId, name: fullName(c), body: text, documentId: d?.id ?? null });
   await logClientEvent({ contactId: me.contactId, actorId: me.profileId, actorType: "client", action: "message_sent", ip });
-  await markRead(me.contactId, me.profileId);
   // Several messages in a row alert the team once.
   return last?.sender_type === "client" && Date.now() - Date.parse(last.created_at as string) < QUIET ? null : () => alertTeam(me, fullName(c));
 }

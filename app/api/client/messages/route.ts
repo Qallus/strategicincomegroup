@@ -29,9 +29,9 @@ export async function POST(request: Request) {
   try {
     const me = await client();
     if (!request.headers.get("content-type")?.startsWith("multipart/form-data")) {
-      const b = (await request.json().catch(() => ({}))) as { action?: unknown };
+      const b = (await request.json().catch(() => ({}))) as { action?: unknown; id?: unknown };
       if (b.action !== "read") throw new ClientApiError("Unknown action.", 400);
-      await Promise.all([readByClient(me), readNotices(me, "message")]);
+      await Promise.all([readByClient(me, String(b.id ?? "")), readNotices(me, "message")]);
       return NextResponse.json({ ok: true });
     }
     if (Number(request.headers.get("content-length") ?? 0) > MAX_FILE + 1_000_000) throw new ClientApiError("That file is over 25 MB.", 413);

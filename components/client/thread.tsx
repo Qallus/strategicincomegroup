@@ -18,7 +18,7 @@ type Props = {
   send: (body: string, file: File | null) => Promise<void>;
   /** Off in the sample preview: nothing is loaded or marked read. */
   live?: boolean;
-  onSeen?: () => void;
+  onSeen?: (lastId: string) => void;
   openFile: (id: string) => void;
   empty: string;
   note: string;
@@ -68,7 +68,7 @@ export function Thread({ side, first, load, send, live = true, onSeen, openFile,
 
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
-    if (live && last && !document.hidden) seen.current?.();
+    if (live && last && !document.hidden) seen.current?.(last);
   }, [last, live]);
 
   const submit = async () => {
