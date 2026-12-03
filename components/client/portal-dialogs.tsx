@@ -34,6 +34,7 @@ const ACTIONS: Record<string, string> = {
   document_shared: "File shared", document_hidden: "File hidden", document_opened: "File opened", document_uploaded: "Sent SIG a file", document_to_cloud: "File saved to SharePoint",
   task_added: "To-do added", task_done: "To-do finished", task_reopened: "To-do reopened", task_canceled: "To-do canceled",
   message_sent: "Message sent", messages_opened: "Messages read by staff",
+  texts_on: "Turned on texts", texts_off: "Turned off texts",
   photo_changed: "Changed their photo", photo_removed: "Photo removed",
   plan_changed: "My Plan updated", change_requested: "Asked to change details", change_canceled: "Canceled a change request", change_done: "Details changed", change_declined: "Change request turned down",
   record_linked: "Website meeting or sign-up linked", record_unlinked: "Meeting or sign-up unlinked",
@@ -351,6 +352,7 @@ export function PortalPages({ data, post }: { data: PortalData; post: Post }) {
 
 export function PortalSettings({ data, post }: { data: PortalData; post: Post }) {
   const [enabled, setEnabled] = useState(data.settings.enabled);
+  const [textAlerts, setTextAlerts] = useState(data.settings.textAlerts);
   const [terms, setTerms] = useState(data.settings.termsBody);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -363,6 +365,13 @@ export function PortalSettings({ data, post }: { data: PortalData; post: Post })
           <span className="text-sm font-normal text-muted-foreground">Keep this off until compliance approves the terms.</span>
         </Label>
         <Switch id="portal-on" checked={enabled} onCheckedChange={setEnabled} />
+      </div>
+      <div className="flex items-center justify-between gap-4 rounded-md border p-4">
+        <Label htmlFor="portal-texts">
+          <span className="block font-semibold">Text alerts</span>
+          <span className="text-sm font-normal text-muted-foreground">{textAlerts === null ? "Not ready yet. Run the settings SQL file first." : "Clients can ask for a text about new messages, files and to-dos. Keep this off until compliance approves the wording."}</span>
+        </Label>
+        <Switch id="portal-texts" disabled={textAlerts === null} checked={textAlerts === true} onCheckedChange={setTextAlerts} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="terms">Portal terms (version {data.settings.termsVersion})</Label>
@@ -378,7 +387,7 @@ export function PortalSettings({ data, post }: { data: PortalData; post: Post })
           setError("");
           setNote("");
           try {
-            await post("settings", { enabled, termsBody: terms });
+            await post("settings", { enabled, termsBody: terms, textAlerts });
             setNote("Saved.");
           } catch (e) {
             setError(msg(e));

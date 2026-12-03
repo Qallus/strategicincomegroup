@@ -91,7 +91,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
     db().from("client_household_members").select("contact_id,household_id,relationship,client_households(name),contacts(first_name,last_name,email)").then(ok),
     db().from("employee_profiles").select("id,full_name,job_title,profile_id").order("sort_order").then(ok),
     db().from("advisor_aliases").select("name_key,redtail_name,employee_profile_id").then(ok),
-    db().from("client_portal_settings").select("enabled,terms_body,terms_version").single().then(ok),
+    db().from("client_portal_settings").select("*").single().then(ok),
     pagesOff(),
     waitingSince(ids),
     openRequests(ids),
@@ -134,7 +134,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
     clients,
     employees: (employees ?? []).map((e) => ({ id: e.id, name: e.full_name ?? "Team member", title: e.job_title, hasLogin: Boolean(e.profile_id) })),
     aliases: [...names].map(([k, name]) => ({ name, employeeId: ((aliases ?? []).find((a) => a.name_key === k)?.employee_profile_id as string) ?? null })).sort((a, b) => a.name.localeCompare(b.name)),
-    settings: { enabled: settings!.enabled, termsBody: settings!.terms_body, termsVersion: settings!.terms_version, pagesOff: off },
+    settings: { enabled: settings!.enabled, termsBody: settings!.terms_body, termsVersion: settings!.terms_version, textAlerts: typeof settings!.text_alerts === "boolean" ? settings!.text_alerts : null, pagesOff: off },
     canInvite: isAdmin(actor),
     canConfigure: actor.role === ROLES.SUPER_ADMIN,
   };
@@ -240,14 +240,14 @@ export async function saveAlias(actor: Actor, name: string, employeeId: string |
 }
 
 /** New wording raises the version, so every client is asked to accept again. */
-export async function saveSettings(actor: Actor, input: { enabled: boolean; termsBody: string }) {
+export async function saveSettings(actor: Actor, input: { enabled: boolean; termsBody: string; textAlerts: boolean | null }) {
   if (actor.role !== ROLES.SUPER_ADMIN) throw new Error("Only a Super Admin can do that.");
   const body = input.termsBody.trim().slice(0, 60_000);
   if (input.enabled && body.length < 200) throw new Error("Add the compliance-approved terms before turning the portal on.");
   const cur = ok(await db().from("client_portal_settings").select("terms_body,terms_version").single())!;
   const changed = body !== cur.terms_body;
   ok(await db().from("client_portal_settings").update({
-    enabled: input.enabled, terms_body: body, terms_version: cur.terms_version + (changed ? 1 : 0), updated_by: actor.id, updated_at: new Date().toISOString(),
+    enabled: input.enabled, terms_body: body, ...(input.textAlerts === null ? {} : { text_alerts: input.textAlerts }), terms_version: cur.terms_version + (changed ? 1 : 0), updated_by: actor.id, updated_at: new Date().toISOString(),
   }).eq("id", true));
-  await logClientEvent({ contactId: null, actorId: actor.id, actorType: "staff", action: "portal_settings_changed", details: { enabled: input.enabled, terms_changed: changed } });
+  await logClientEvent({ contactId: null, actorId: actor.id, actorType: "staff", action: "portal_settings_changed", details: { enabled: input.enabled, text_alerts: input.textAlerts, terms_changed: changed } });
 }

@@ -9,6 +9,7 @@ import { ClientMessages } from "@/components/client/messages";
 import { ClientPlanView } from "@/components/client/plan";
 import { ClientProfileView } from "@/components/client/profile";
 import { ClientResources } from "@/components/client/resources";
+import { ClientSettings } from "@/components/client/settings";
 import { ClientTasks } from "@/components/client/tasks";
 import { ClientTeam } from "@/components/client/team";
 import { DashboardCanvas } from "@/components/dashboard/dashboard-canvas";
@@ -18,7 +19,7 @@ import { clientArticles } from "@/lib/client/cards";
 import { clientEventList } from "@/lib/client/events";
 import { clientViewer } from "@/lib/client/layout-rules";
 import { pagesOff, resolveLayout } from "@/lib/client/layouts";
-import { NOBODY, SAMPLE_NAME, sampleDocs, sampleMeeting, sampleMessages, samplePlan, samplePortalSeed, sampleProfile, sampleTasks, sampleTeam } from "@/lib/client/sample";
+import { NOBODY, SAMPLE_NAME, sampleDocs, sampleMeeting, sampleMessages, samplePlan, samplePortalSeed, sampleProfile, sampleSettings, sampleTasks, sampleTeam } from "@/lib/client/sample";
 import { CLIENT_PAGES } from "@/lib/client/widgets";
 import { ROLES } from "@/lib/rbac/roles";
 
@@ -54,16 +55,16 @@ export default async function ClientPreviewPage({ params }: { params: Promise<{ 
   if (!me) redirect("/login?next=/client-preview");
   if (me.status !== "active" || me.role !== ROLES.SUPER_ADMIN) redirect("/access-restricted");
   const [{ page }, off] = await Promise.all([params, pagesOff()]);
-  const profile = page?.[0] === "profile";
+  const own = page?.[0] === "profile" ? <ClientProfileView profile={sampleProfile()} /> : page?.[0] === "settings" ? <ClientSettings start={sampleSettings} /> : null;
   const found = CLIENT_PAGES.find((p) => p.id === page?.[0]);
-  if (page && (page.length > 1 || (!profile && (!found || off.includes(found.id))))) notFound();
+  if (page && (page.length > 1 || (!own && (!found || off.includes(found.id))))) notFound();
   return (
     <ClientShell
       name={SAMPLE_NAME} pagesOff={off} menu base="/client-preview"
       tools={<ViewAsMenu role={ROLES.CLIENT} />}
-      banner={<ViewAsBanner role={ROLES.CLIENT}>{found || profile ? "Sample client. Buttons are off." : "Sample client. Try adding, moving and hiding cards. Nothing is saved."} <RealClientLink /></ViewAsBanner>}
+      banner={<ViewAsBanner role={ROLES.CLIENT}>{found || own ? "Sample client. Buttons are off." : "Sample client. Try adding, moving and hiding cards. Nothing is saved."} <RealClientLink /></ViewAsBanner>}
     >
-      {profile ? <LookOnly><ClientProfileView profile={sampleProfile()} /></LookOnly> : found ? <LookOnly>{await PAGES[found.id]()}</LookOnly> : <PreviewLinks pages={CLIENT_PAGES.filter((p) => !off.includes(p.id)).map((p) => p.href)}>{await overview(off)}</PreviewLinks>}
+      {own ? <LookOnly>{own}</LookOnly> : found ? <LookOnly>{await PAGES[found.id]()}</LookOnly> : <PreviewLinks pages={CLIENT_PAGES.filter((p) => !off.includes(p.id)).map((p) => p.href)}>{await overview(off)}</PreviewLinks>}
     </ClientShell>
   );
 }

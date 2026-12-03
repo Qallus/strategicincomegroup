@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       case "alias": await saveAlias(me, s("name"), s("employeeId") || null); break;
       case "page": await setPage(me, s("page"), b.on === true); break;
       case "layout_clear_own": await clearClientOwn(me, s("id")); break;
-      case "settings": await saveSettings(me, { enabled: b.enabled === true, termsBody: s("termsBody") }); break;
+      case "settings": await saveSettings(me, { enabled: b.enabled === true, termsBody: s("termsBody"), textAlerts: typeof b.textAlerts === "boolean" ? b.textAlerts : null }); break;
       default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });
     }
     return NextResponse.json({ ok: true });

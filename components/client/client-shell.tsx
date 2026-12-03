@@ -17,7 +17,7 @@ import { PAGE_ICONS } from "./features";
 /** The client portal frame: same look as the team dashboard, with a short menu. */
 export function ClientShell({ name, pagesOff, menu, base = "/client", photo = null, tools, banner, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; photo?: string | null; tools?: React.ReactNode; banner?: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
-  const items = [{ href: base, label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, icon: PAGE_ICONS[p.id] }))];
+  const items = [{ href: base, label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, icon: PAGE_ICONS[p.id] })), { href: `${base}/settings`, label: "Settings", icon: Settings }];
   const [more, setMore] = useState(false);
   const [counts, setCounts] = useState({ unread: 0, messages: 0 });
   const live = menu && !banner;

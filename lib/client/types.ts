@@ -31,7 +31,7 @@ export type PortalData = {
   clients: PortalClient[];
   employees: PortalEmployee[];
   aliases: { name: string; employeeId: string | null }[];
-  settings: { enabled: boolean; termsBody: string; termsVersion: number; pagesOff: string[] };
+  settings: { enabled: boolean; termsBody: string; termsVersion: number; textAlerts: boolean | null; pagesOff: string[] };
   canInvite: boolean;
   canConfigure: boolean;
 };

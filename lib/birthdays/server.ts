@@ -349,7 +349,13 @@ async function plan(sb: Db, settings: BirthdaySettings, today: string, result: R
 
 async function contactFor(sb: Db, id: string) {
   const { data } = await sb.from("contacts").select(CONTACT_COLS).eq("id", id).maybeSingle();
-  return data as ContactRow | null;
+  const c = data as ContactRow | null;
+  if (!c) return null;
+  // A portal client can turn birthday greetings off for themselves. A failed lookup counts as off.
+  const { data: off, error } = await sb.from("client_alert_choices").select("channel").eq("contact_id", id).eq("topic", "greetings").eq("is_on", false);
+  const failed = error && !["42P01", "PGRST205"].includes(error.code);
+  const no = (channel: string) => failed || Boolean(off?.some((r) => r.channel === channel));
+  return { ...c, email_opt_in: c.email_opt_in && !no("email"), sms_opt_in: c.sms_opt_in && !no("sms") };
 }
 
 /** Why this contact can't be sent to right now, or null. */

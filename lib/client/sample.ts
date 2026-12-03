@@ -2,6 +2,7 @@ import "server-only";
 import type { WidgetDataResult } from "@/lib/dashboard/types";
 import { PHASES, SOLUTIONS } from "@/lib/public-site/site-data";
 import { clientArticles, clientEvents, weatherSeed } from "./cards";
+import type { AlertSettings } from "./alert-topics";
 import type { ClientDoc, ClientMessage, ClientProfile, ClientTask, MeetingCard, PlanPage, TeamCard } from "./types";
 
 // Made-up client for "View as Client". Nothing here reads a client's record;
@@ -35,6 +36,8 @@ export const sampleTasks = (): ClientTask[] => [
 export const sampleProfile = (): ClientProfile => ({
   name: `${SAMPLE_NAME} Sample`, values: { phone: "(480) 555-0100", email: "pat@example.com", address_line_1: "100 Example St", city: "Chandler", state: "AZ", zip_code: "85224" }, family: ["Lee Sample"], requests: [], photo: { ready: true, src: null },
 });
+
+export const sampleSettings: AlertSettings = { ready: true, email: true, choices: {}, texts: { phone: "(480) 555-0100", on: true, stopped: false, alerts: false } };
 
 export const samplePlan = (): PlanPage => ({
   phase: 2, nextReview: date(45), services: SOLUTIONS.slice(0, 3).map((s) => s.href), phaseInfo: PHASES[1],
