@@ -56,6 +56,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   [ROLES.PARTICIPANT]: [
     PERMISSIONS.VIEW_DASHBOARD,
   ],
+  [ROLES.CLIENT]: [],
 };
 
 export function can(role: string | null | undefined, permission: Permission) {

@@ -25,7 +25,7 @@ export function UserProfileEditor({ profile, currentUserRole }: { profile: Edita
   const router = useRouter();
   const actionToken = useDashboardActionToken();
   // Only a Super Admin can assign or keep the Super Admin role on a profile.
-  const assignableRoles = Object.values(ROLES).filter(
+  const assignableRoles = Object.values(ROLES).filter((r) => r !== ROLES.CLIENT).filter(
     (item) => item !== ROLES.SUPER_ADMIN || currentUserRole === ROLES.SUPER_ADMIN
   );
   const [firstName, setFirstName] = useState(profile.first_name ?? "");

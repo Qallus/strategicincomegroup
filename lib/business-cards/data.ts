@@ -447,7 +447,8 @@ export async function loadStaffOptions(): Promise<StaffOption[]> {
     .in("status", ["active", "invited"])
     .order("full_name");
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as StaffOption[];
+  // Client portal logins are not staff.
+  return ((data ?? []) as unknown as StaffOption[]).filter((p) => (p as { role_slug?: string }).role_slug !== "client");
 }
 
 export type { BusinessCard, BusinessCardLink, BusinessCardSection };

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { sendTemplateForEvent, sendTemplateEmail, experienceMonitorBcc } from "@/lib/email/templates";
-import { ROLES, type AppRole, isAppRole } from "@/lib/rbac/roles";
+import { ROLES, type AppRole, isAssignableRole } from "@/lib/rbac/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { USER_STATUSES, type UserStatus } from "@/lib/user-management/constants";
 
@@ -142,7 +142,7 @@ export async function createUserInvitation(input: {
   if (!input.email && !input.phone) {
     throw new Error("Email or phone is required.");
   }
-  if (!isAppRole(input.role)) {
+  if (!isAssignableRole(input.role)) {
     throw new Error("Invalid role.");
   }
 
@@ -342,7 +342,7 @@ export async function acceptUserInvitation(input: {
     throw new Error("Invitation has expired.");
   }
   if (!invitation.email) throw new Error("Email invitations are required for account setup.");
-  if (!isAppRole(invitation.role)) throw new Error("Invitation role is invalid.");
+  if (!isAssignableRole(invitation.role)) throw new Error("Invitation role is invalid.");
 
   const email = invitation.email.trim().toLowerCase();
   const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -478,7 +478,7 @@ export async function upsertProfile(input: {
   actorUserId?: string;
   statusChangeReason?: string;
 }) {
-  if (!isAppRole(input.role)) throw new Error("Invalid role.");
+  if (!isAssignableRole(input.role)) throw new Error("Invalid role.");
   if (!USER_STATUSES.includes(input.status)) throw new Error("Invalid status.");
 
   const supabase = createSupabaseAdminClient();
@@ -490,6 +490,7 @@ export async function upsertProfile(input: {
     : await supabase.from("profiles").select("id,role,status").eq("email", normalizedEmail).maybeSingle();
 
   const previous = existing.data;
+  if (previous?.role === ROLES.CLIENT) throw new Error("This is a client login. Manage it in Clients → Client Portal.");
   const profileId = input.id ?? input.authUserId;
   if (!profileId && !previous?.id) {
     throw new Error("A Supabase Auth user id is required to create a profile.");

@@ -6,6 +6,9 @@ export const ROLES = {
   CONTENT_REVIEWER: "content_reviewer",
   PASTOR_ELDER_REVIEWER: "pastor_elder_reviewer",
   PARTICIPANT: "participant",
+  // A SIG client. Uses /client only, never /dashboard: keep it out of DASHBOARD_ROLES and STAFF_ROLES.
+  // Created only by a client portal invitation (lib/client), never assigned by hand.
+  CLIENT: "client",
 } as const;
 
 export type AppRole = (typeof ROLES)[keyof typeof ROLES];
@@ -18,6 +21,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   [ROLES.CONTENT_REVIEWER]: "Content Reviewer",
   [ROLES.PASTOR_ELDER_REVIEWER]: "Pastor/Elder Reviewer",
   [ROLES.PARTICIPANT]: "Participant",
+  [ROLES.CLIENT]: "Client",
 };
 
 export const DASHBOARD_ROLES = [
@@ -46,6 +50,12 @@ export function isStaffRole(role: string | null | undefined) {
 
 export function isAppRole(role: string | null | undefined): role is AppRole {
   return Boolean(normalizeAppRole(role));
+}
+
+/** Roles a person can be given in Team & Users. Client logins come from a portal invitation instead. */
+export function isAssignableRole(role: string | null | undefined): role is AppRole {
+  const r = normalizeAppRole(role);
+  return Boolean(r && r !== ROLES.CLIENT);
 }
 
 export function normalizeAppRole(role: string | null | undefined): AppRole | null {

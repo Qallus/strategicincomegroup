@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
 import { getCurrentProfile, isActiveDashboardProfile } from "@/lib/auth/server";
+import { ROLES } from "@/lib/rbac/roles";
 import { safeNextPath } from "@/lib/auth/safe-next";
 
 export const metadata = {
@@ -19,6 +20,7 @@ export default async function LoginPage({
 
   // Dashboard roles AND participants land on the dashboard (participants get a scoped,
   // sidebar dashboard — the layout + shell render their nav and ParticipantDashboard).
+  if (profile?.status === "active" && profile.role === ROLES.CLIENT) redirect("/client");
   if (isActiveDashboardProfile(profile)) {
     redirect(safeNextPath(next));
   }

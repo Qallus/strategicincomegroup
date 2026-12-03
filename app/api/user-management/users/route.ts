@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ROLES, isAppRole } from "@/lib/rbac/roles";
+import { ROLES, isAssignableRole } from "@/lib/rbac/roles";
 import { requireUserManager } from "@/lib/user-management/auth";
 import { USER_STATUSES } from "@/lib/user-management/constants";
 import { getUserManagementProfile, upsertProfile } from "@/lib/user-management/repository";
@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const actor = await requireUserManager(request, body.actionToken);
 
-    if (!isAppRole(body.role)) {
+    if (!isAssignableRole(body.role)) {
       return NextResponse.json({ error: "Invalid role." }, { status: 400 });
     }
 

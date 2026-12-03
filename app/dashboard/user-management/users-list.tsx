@@ -157,7 +157,7 @@ export function UsersList({
   const isProtected = (r: Row) => r.kind === "user" && (r.profile!.id === currentUserId || String(r.email ?? "").toLowerCase() === OWNER_EMAIL);
   const users = (sel: Row[]) => sel.filter((r) => r.kind === "user");
   const invitable = (r: Row) => r.kind === "invite" || r.status === "invited" || r.status === "pending";
-  const assignableRoles = (Object.values(ROLES) as AppRole[]).filter((r) => isSuper || r !== ROLES.SUPER_ADMIN);
+  const assignableRoles = (Object.values(ROLES) as AppRole[]).filter((r) => r !== ROLES.CLIENT).filter((r) => isSuper || r !== ROLES.SUPER_ADMIN);
 
   async function post(url: string, method: string, body: Record<string, unknown>) {
     const res = await fetch(url, {

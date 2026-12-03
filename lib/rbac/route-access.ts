@@ -13,6 +13,7 @@ const RULES: [string, Permission | "staff"][] = [
   ["/dashboard/bookings", "staff"],
   ["/dashboard/business-cards", PERMISSIONS.MANAGE_SETTINGS],
   ["/dashboard/careers", PERMISSIONS.REVIEW_CONTENT],
+  ["/dashboard/client-portal", PERMISSIONS.MANAGE_PARTICIPANTS],
   ["/dashboard/cloud", "staff"],
   ["/dashboard/cms", PERMISSIONS.MANAGE_CMS],
   ["/dashboard/contacts", PERMISSIONS.MANAGE_PARTICIPANTS],

@@ -15,6 +15,8 @@ import type { ChangeRisk } from "./types";
 export const PROTECTED_ROUTES = [
   "/api",
   "/dashboard",
+  "/client",
+  "/client-invite",
   "/login",
   "/accept-invite",
   "/reset-password",

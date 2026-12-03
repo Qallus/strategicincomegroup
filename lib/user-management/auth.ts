@@ -127,8 +127,8 @@ export async function requireSuperAdmin(request?: Request, actionToken?: string 
   return { ...profile, role };
 }
 
-// Any active profile (including participants) — used for Direct Messages, which
-// every invited user can access to read/reply to their own conversations.
+// Any active dashboard account. Client portal logins are refused: their routes are under
+// /api/client and use requireClient (lib/client/guard.ts).
 export async function requireActiveProfile(request?: Request, actionToken?: string | null) {
   const { user } = await getAuthenticatedUser(request, actionToken);
   const { profile, error } = await getProfileForAuthUser(user);
@@ -137,6 +137,7 @@ export async function requireActiveProfile(request?: Request, actionToken?: stri
   if (!profile || profile.status !== "active") {
     throw new Error("Active profile required.");
   }
+  if (role === ROLES.CLIENT) throw new Error("Dashboard permission required.");
   return { ...profile, role };
 }
 

@@ -44,6 +44,9 @@ export function TwoFactorForm() {
       }
       const verified = data.totp.find((f) => f.status === "verified");
       if (verified && params.get("setup") !== "1") return setMode({ kind: "verify", factorId: verified.id });
+      // Clear setups that were started but never finished; a leftover one blocks a new one.
+      for (const f of data.all.filter((x) => x.status === "unverified")) await supabase.auth.mfa.unenroll({ factorId: f.id });
+      if (!active) return;
       const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `SIG ${new Date().toISOString().slice(0, 10)}` });
       if (!active) return;
       if (enrollError || !enrolled) {

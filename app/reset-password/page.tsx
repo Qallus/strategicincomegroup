@@ -32,6 +32,13 @@ function ResetInner() {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
+  // An account with two-step login must confirm its code before the password can change.
+  async function needsCode() {
+    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (data?.nextLevel !== "aal2" || data.currentLevel === "aal2") return false;
+    window.location.assign("/two-factor?next=/reset-password");
+    return true;
+  }
   // Arrived from an invitation email (/auth/confirm?type=invite) rather than a reset request.
   const welcome = params.get("welcome") === "1";
 
@@ -48,12 +55,16 @@ function ResetInner() {
           setPhase("error");
           return;
         }
+        if (await needsCode()) return;
         setPhase("ready");
         return;
       }
       const { data } = await supabase.auth.getUser();
       if (!active) return;
-      if (data.user) setPhase("ready");
+      if (data.user) {
+        if (await needsCode()) return;
+        setPhase("ready");
+      }
       else {
         setError("This reset link is invalid or has expired.");
         setPhase("error");

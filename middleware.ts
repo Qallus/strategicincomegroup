@@ -2,13 +2,14 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { knownBot } from "@/lib/analytics/bots";
 import { OWNER_EMAILS } from "@/lib/auth/owners";
+import { checkClientAccess, deniedPath } from "@/lib/client/access";
 import { canOpenDashboardPath } from "@/lib/rbac/route-access";
 import { ROLES } from "@/lib/rbac/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Pages worth counting when an AI crawler / search bot fetches them. Everything
 // else (API, dashboard, framework assets, files) is skipped with one regex test.
-const BOT_SKIP = /^\/(api|_next|dashboard|website-preview|auth|oauth|login|accept-invite|reset-password|two-factor|access-restricted)(\/|$)/;
+const BOT_SKIP = /^\/(api|_next|dashboard|client|client-invite|website-preview|auth|oauth|login|accept-invite|reset-password|two-factor|access-restricted)(\/|$)/;
 const FILE_EXT = /\.[a-z0-9]{2,5}$/i;
 const BOT_FILES = new Set(["/robots.txt", "/sitemap.xml", "/llms.txt"]);
 
@@ -94,7 +95,8 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   } catch {
     return new NextResponse("Bad request", { status: 400 });
   }
-  if (path === "/dashboard" || path.startsWith("/dashboard/")) {
+  const isClientPath = path === "/client" || path.startsWith("/client/");
+  if (isClientPath || path === "/dashboard" || path.startsWith("/dashboard/")) {
     const go = (to: string) => {
       const res = NextResponse.redirect(new URL(to, request.nextUrl));
       supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c));
@@ -107,10 +109,22 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
       return go(`/login?next=${encodeURIComponent(path)}`);
     }
     try {
+      if (isClientPath) {
+        const access = await checkClientAccess({
+          id: claims.sub,
+          aal: typeof claims.aal === "string" ? claims.aal : null,
+          sessionId: typeof claims.session_id === "string" ? claims.session_id : null,
+        });
+        if (!access.ok) return go(deniedPath(access.reason, path));
+        if (!access.client.termsCurrent && path !== "/client/welcome") return go("/client/welcome");
+        supabaseResponse.headers.set("cache-control", "private, no-store");
+        return supabaseResponse;
+      }
       const access = await dashboardAccess(claims.sub, typeof claims.email === "string" ? claims.email : null);
+      if (access?.role === ROLES.CLIENT) return go("/client");
       if (!access || !canOpenDashboardPath(access.role, path)) return go("/access-restricted");
     } catch {
-      return new NextResponse("The dashboard is temporarily unavailable. Please refresh in a moment.", { status: 503, headers: { "retry-after": "5" } });
+      return new NextResponse("This page is temporarily unavailable. Please refresh in a moment.", { status: 503, headers: { "retry-after": "5" } });
     }
   }
 
@@ -124,6 +138,7 @@ export const config = {
   runtime: "nodejs",
   matcher: [
     "/dashboard/:path*",
+    "/client/:path*",
     // `.well-known/workflow` is excluded deliberately, not for performance. The
     // eve/Workflow worker delivers orchestration and step invocations to
     // /.well-known/workflow/v1/flow over loopback, and @workflow/world-postgres
