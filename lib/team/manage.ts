@@ -4,8 +4,7 @@
 // pages fresh after a save.
 import { revalidatePath, revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { ROLES, canAccessDashboard, normalizeAppRole } from "@/lib/rbac/roles";
-import { isSelfServeRole } from "@/lib/user-management/self-registration";
+import { ROLES, isStaffRole as isStaff, normalizeAppRole } from "@/lib/rbac/roles";
 import { TEAM_CACHE_TAG } from "./data";
 import { displayName, sanitizePatch, slugify, type EmployeePatch, type EmployeeProfile } from "./fields";
 
@@ -26,9 +25,9 @@ function check(error: { code?: string; message?: string } | null) {
   throw new Error(error.message || "Database error.");
 }
 
-/** Employees = active staff (everyone with dashboard access except the self-serve roles). */
+/** Employees = active staff. */
 export function isStaffRole(role: string | null | undefined) {
-  return canAccessDashboard(role) && !isSelfServeRole(role);
+  return isStaff(role);
 }
 
 /** Admins can edit anyone's team page. */

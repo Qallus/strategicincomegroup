@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth/server";
 import { can, type Permission } from "@/lib/rbac/permissions";
-import { isSelfServeRole } from "@/lib/user-management/self-registration";
+import { isStaffRole } from "@/lib/rbac/roles";
 
 /**
  * Server-side page/layout guard. Redirects to login if signed out, or to
@@ -12,21 +12,14 @@ import { isSelfServeRole } from "@/lib/user-management/self-registration";
 export async function requirePagePermission(permission: Permission, path = "/dashboard") {
   const profile = await getCurrentProfile();
   if (!profile) redirect(`/login?next=${encodeURIComponent(path)}`);
-  if (!can(profile.role, permission)) redirect("/access-restricted");
+  if (profile.status !== "active" || !can(profile.role, permission)) redirect("/access-restricted");
   return profile;
 }
 
-/**
- * Staff-only guard for internal admin modules that have no finer-grained permission.
- *
- * Participants and facilitators can obtain an account WITHOUT an admin invite (the public
- * /register page lets them pick their own role), so `canAccessDashboard` is no longer proof
- * that someone was vetted. This keeps the existing staff roles exactly as they were and only
- * shuts out the two self-serve roles.
- */
+/** Staff-only guard for internal modules with no finer permission: an active account with a SIG team role. */
 export async function requireStaffPage(path = "/dashboard") {
   const profile = await getCurrentProfile();
   if (!profile) redirect(`/login?next=${encodeURIComponent(path)}`);
-  if (isSelfServeRole(profile.role)) redirect("/access-restricted");
+  if (profile.status !== "active" || !isStaffRole(profile.role)) redirect("/access-restricted");
   return profile;
 }

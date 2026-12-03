@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { knownBot } from "@/lib/analytics/bots";
+import { OWNER_EMAILS } from "@/lib/auth/owners";
+import { canOpenDashboardPath } from "@/lib/rbac/route-access";
+import { ROLES } from "@/lib/rbac/roles";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Pages worth counting when an AI crawler / search bot fetches them. Everything
 // else (API, dashboard, framework assets, files) is skipped with one regex test.
@@ -35,6 +39,22 @@ function logBotHit(request: NextRequest, event: NextFetchEvent) {
   }
 }
 
+/** Active role for a verified login, or null. Mirrors getCurrentProfile (lib/auth/server.ts). */
+async function dashboardAccess(userId: string, email: string | null): Promise<{ role: string } | null> {
+  const db = createSupabaseAdminClient();
+  const mail = (email ?? "").trim().toLowerCase();
+  const byId = await db.from("profiles").select("email,role,status").or(`id.eq.${userId},auth_user_id.eq.${userId}`).maybeSingle();
+  if (byId.error) throw byId.error;
+  let profile = byId.data;
+  if (!profile && mail) {
+    const byEmail = await db.from("profiles").select("email,role,status").eq("email", mail).maybeSingle();
+    if (byEmail.error) throw byEmail.error;
+    profile = byEmail.data;
+  }
+  if (OWNER_EMAILS.has(mail) || OWNER_EMAILS.has((profile?.email ?? "").trim().toLowerCase())) return { role: ROLES.SUPER_ADMIN };
+  return profile?.status === "active" ? { role: profile.role } : null;
+}
+
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   logBotHit(request, event);
 
@@ -62,18 +82,37 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     },
   });
 
-  // The ONLY job of this middleware is to keep the session token fresh.
-  //
-  // getSession() reads the session from the cookie locally and, when the access
-  // token has expired, refreshes it and persists the rotated cookies onto the
-  // response. Unlike getUser(), it does NOT make a live validation call to the
-  // Supabase Auth server — so a transient 401/network blip during rapid link
-  // clicks and prefetch bursts can never wipe a valid session and log the user out.
-  //
-  // We deliberately do NOT redirect or clear cookies here. Access control lives in
-  // the dashboard layout (getCurrentProfile), which reads the (now fresh) session
-  // locally and is not subject to per-request network failures.
-  await supabase.auth.getSession();
+  // Keep the session token fresh. getSession() refreshes an expired token and writes the
+  // rotated cookies to the response, without a live call that could log someone out on a
+  // network blip. What it returns is NOT proof of who someone is (it is just the cookie).
+  const { data: { session } } = await supabase.auth.getSession();
+
+  // Dashboard pages: decide access here, before the page can run. Nothing clears cookies.
+  let path: string;
+  try {
+    path = decodeURIComponent(request.nextUrl.pathname);
+  } catch {
+    return new NextResponse("Bad request", { status: 400 });
+  }
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) {
+    const go = (to: string) => {
+      const res = NextResponse.redirect(new URL(to, request.nextUrl));
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c));
+      res.headers.set("cache-control", "no-store");
+      return res;
+    };
+    const token = session?.access_token;
+    const claims = token ? (await supabase.auth.getClaims(token).catch(() => null))?.data?.claims : null;
+    if (!claims?.sub || claims.role !== "authenticated") {
+      return go(`/login?next=${encodeURIComponent(path)}`);
+    }
+    try {
+      const access = await dashboardAccess(claims.sub, typeof claims.email === "string" ? claims.email : null);
+      if (!access || !canOpenDashboardPath(access.role, path)) return go("/access-restricted");
+    } catch {
+      return new NextResponse("The dashboard is temporarily unavailable. Please refresh in a moment.", { status: 503, headers: { "retry-after": "5" } });
+    }
+  }
 
   // IMPORTANT: return supabaseResponse unchanged so any refreshed Set-Cookie headers
   // reach the browser. Returning a different response object drops those cookies and
@@ -82,7 +121,9 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
+  runtime: "nodejs",
   matcher: [
+    "/dashboard/:path*",
     // `.well-known/workflow` is excluded deliberately, not for performance. The
     // eve/Workflow worker delivers orchestration and step invocations to
     // /.well-known/workflow/v1/flow over loopback, and @workflow/world-postgres

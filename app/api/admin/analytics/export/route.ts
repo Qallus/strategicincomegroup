@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const profile = await getCurrentProfile();
   if (!profile) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!can(profile.role, PERMISSIONS.VIEW_REPORTS)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
+  if (profile.status !== "active" || !can(profile.role, PERMISSIONS.VIEW_REPORTS)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
 
   const url = new URL(request.url);
   const range = resolveRange(Object.fromEntries(url.searchParams.entries()));

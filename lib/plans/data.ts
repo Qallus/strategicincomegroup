@@ -1,5 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { ROLES, DASHBOARD_ROLES, normalizeAppRole } from "@/lib/rbac/roles";
+import { ROLES, STAFF_ROLES, normalizeAppRole } from "@/lib/rbac/roles";
 import { computeAccess, type PlanActor } from "./auth";
 import type {
   ChecklistItem,
@@ -30,7 +30,7 @@ export async function listPeople(): Promise<PlanPerson[]> {
     .from("profiles")
     .select("id,first_name,last_name,email,role,status")
     .eq("status", "active")
-    .in("role", [...DASHBOARD_ROLES])
+    .in("role", [...STAFF_ROLES])
     .order("first_name", { ascending: true });
   return (data ?? []).map(personFrom);
 }

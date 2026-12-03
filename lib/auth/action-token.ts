@@ -45,7 +45,7 @@ function sign(value: string) {
 }
 
 function getSecret() {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!secret) throw new Error("Missing server signing secret.");
   return secret;
 }

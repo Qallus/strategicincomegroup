@@ -1,8 +1,9 @@
+import { getVerifiedUser } from "@/lib/auth/claims";
 import { createClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { ROLES, canAccessDashboard, normalizeAppRole, type AppRole } from "@/lib/rbac/roles";
 
-const OWNER_EMAILS = new Set(["jeremy@strategicincomegroup.com"]);
+import { OWNER_EMAILS } from "@/lib/auth/owners";
 
 export type DashboardProfile = {
   id: string;
@@ -29,17 +30,9 @@ export async function getCurrentProfile(): Promise<DashboardProfile | null> {
     };
   }
 
-  // Use getSession() instead of getUser() in Server Components.
-  // getUser() makes a live Supabase network call and tries to refresh expired
-  // tokens via setAll(), but Server Components cannot write cookies — so the
-  // refreshed token is silently lost and router.refresh() redirects to login.
-  // The middleware already validates and refreshes the session; we just read it.
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  if (!session?.user) return null;
-  const user = session.user;
+  // The cookie's signature is checked before anything in it is believed.
+  const user = await getVerifiedUser();
+  if (!user) return null;
 
   const admin = createSupabaseAdminClient();
   let { data: profile } = await admin
@@ -64,8 +57,10 @@ export async function getCurrentProfile(): Promise<DashboardProfile | null> {
   const userEmail = (user.email ?? "").trim().toLowerCase();
   const profileEmail = (profile?.email ?? userEmail).trim().toLowerCase();
   const isOwner = OWNER_EMAILS.has(userEmail) || OWNER_EMAILS.has(profileEmail);
-  const role = isOwner ? ROLES.SUPER_ADMIN : normalizeAppRole(profile?.role) ?? ROLES.PARTICIPANT;
-  const status = isOwner ? "active" : profile?.status ?? "active";
+  // No profile, or a role we don't know, means no access. Never a default role.
+  const knownRole = normalizeAppRole(profile?.role);
+  const role = isOwner ? ROLES.SUPER_ADMIN : knownRole ?? ROLES.PARTICIPANT;
+  const status = isOwner ? "active" : profile && knownRole ? profile.status : "inactive";
 
   return {
     id: profile?.id ?? user.id,

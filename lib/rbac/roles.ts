@@ -30,6 +30,20 @@ export const DASHBOARD_ROLES = [
   ROLES.PARTICIPANT,
 ] as const satisfies readonly AppRole[];
 
+/** Vetted SIG team roles. An allowlist: a role missing from here is never staff. */
+export const STAFF_ROLES = [
+  ROLES.SUPER_ADMIN,
+  ROLES.ADMIN,
+  ROLES.TEAM_MEMBER,
+  ROLES.CONTENT_REVIEWER,
+  ROLES.PASTOR_ELDER_REVIEWER,
+] as const satisfies readonly AppRole[];
+
+export function isStaffRole(role: string | null | undefined) {
+  const r = normalizeAppRole(role);
+  return Boolean(r && (STAFF_ROLES as readonly AppRole[]).includes(r));
+}
+
 export function isAppRole(role: string | null | undefined): role is AppRole {
   return Boolean(normalizeAppRole(role));
 }

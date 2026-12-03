@@ -34,7 +34,7 @@ export function InviteUserForm({ currentUserRole }: { currentUserRole?: AppRole 
     const response = await fetch("/api/user-management/invitations", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-sig-action-token": actionToken },
-      body: JSON.stringify({ email, phone, role, inviteMethod, siteUrl: window.location.origin, actionToken }),
+      body: JSON.stringify({ email, phone, role, inviteMethod, actionToken }),
     });
     const payload = await response.json();
 

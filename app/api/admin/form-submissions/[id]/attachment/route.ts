@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentProfile } from "@/lib/auth/server";
 import { ATTACHMENT_BUCKET, type Attachment } from "@/lib/forms/attachments";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { isSelfServeRole } from "@/lib/user-management/self-registration";
+import { isStaffRole } from "@/lib/rbac/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const profile = await getCurrentProfile();
   if (!profile) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (isSelfServeRole(profile.role)) return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+  if (profile.status !== "active" || !isStaffRole(profile.role)) return NextResponse.json({ error: "Not allowed." }, { status: 403 });
 
   const { id } = await context.params;
   const url = new URL(request.url);

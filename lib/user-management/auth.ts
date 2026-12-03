@@ -3,7 +3,7 @@ import { verifyAdminActionToken } from "@/lib/auth/action-token";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const OWNER_EMAILS = new Set(["jeremy@strategicincomegroup.com"]);
+import { OWNER_EMAILS } from "@/lib/auth/owners";
 
 export async function requireUserManager(request?: Request, actionToken?: string | null) {
   const { user } = await getAuthenticatedUser(request, actionToken);
@@ -175,7 +175,9 @@ function normalizeResolvedRole(profile: { email?: string | null; role?: string |
   const userEmail = (authEmail ?? "").trim().toLowerCase();
   const profileEmail = (profile?.email ?? "").trim().toLowerCase();
   if (OWNER_EMAILS.has(userEmail) || OWNER_EMAILS.has(profileEmail)) return ROLES.SUPER_ADMIN;
-  return normalizeAppRole(profile?.role) ?? ROLES.PARTICIPANT;
+  const role = normalizeAppRole(profile?.role);
+  if (!role) throw new Error("Active profile required.");
+  return role;
 }
 
 async function getProfileForAuthUser(user: { id: string; email?: string | null }) {

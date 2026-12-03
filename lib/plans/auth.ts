@@ -1,6 +1,6 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireActiveProfile } from "@/lib/user-management/auth";
-import { ROLES, canAccessDashboard, normalizeAppRole, type AppRole } from "@/lib/rbac/roles";
+import { ROLES, isStaffRole, normalizeAppRole, type AppRole } from "@/lib/rbac/roles";
 import type { PlanAccess, PlanMemberRole, PlanVisibility } from "./types";
 
 // Authorization for Plan Builder.
@@ -25,7 +25,7 @@ export class PlanAccessError extends Error {
 // (it exists for Direct Messages), so the dashboard check has to be explicit here.
 export async function requirePlanUser(request?: Request, actionToken?: string | null): Promise<PlanActor> {
   const profile = await requireActiveProfile(request, actionToken);
-  if (!canAccessDashboard(profile.role)) {
+  if (!isStaffRole(profile.role)) {
     throw new PlanAccessError("Dashboard permission required.", 403);
   }
   return { id: profile.id, role: profile.role, email: profile.email };
@@ -36,7 +36,7 @@ type PlanRow = { id: string; owner_id: string; visibility: PlanVisibility; archi
 export function computeAccess(plan: PlanRow, memberRole: PlanMemberRole | null, actor: PlanActor): PlanAccess {
   const isSuperAdmin = normalizeAppRole(actor.role) === ROLES.SUPER_ADMIN;
   const isOwner = plan.owner_id === actor.id;
-  const hasDashboard = canAccessDashboard(actor.role);
+  const hasDashboard = isStaffRole(actor.role);
   const isTeamPlan = plan.visibility === "team" && hasDashboard;
 
   const canView = isSuperAdmin || isOwner || memberRole !== null || isTeamPlan;

@@ -137,7 +137,6 @@ export async function createUserInvitation(input: {
   role: AppRole;
   inviteMethod: "email" | "sms" | "manual";
   invitedBy?: string;
-  siteUrl?: string;
   scheduledSendAt?: string | null; // ISO; when in the future, the invite email is sent later by the cron
 }) {
   if (!input.email && !input.phone) {
@@ -177,7 +176,7 @@ export async function createUserInvitation(input: {
 
   // Scheduled or non-email invites: store the accept URL and defer the send.
   if (input.email && input.inviteMethod === "email" && !scheduleFor) {
-    const inviteUrl = `${input.siteUrl ?? process.env.NEXT_PUBLIC_SITE_URL ?? ""}/accept-invite?token=${inviteToken}`;
+    const inviteUrl = `${(process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://app.strategicincomegroup.com").replace(/\/$/, "")}/accept-invite?token=${inviteToken}`;
     try {
       const emailResult = await sendTemplateForEvent({
         eventKey: "user_invitation",
@@ -225,7 +224,7 @@ export async function createUserInvitation(input: {
       throw new Error(`Invitation was saved, but email failed: ${message}`);
     }
   } else {
-    const inviteUrl = `${input.siteUrl ?? process.env.NEXT_PUBLIC_SITE_URL ?? ""}/accept-invite?token=${inviteToken}`;
+    const inviteUrl = `${(process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://app.strategicincomegroup.com").replace(/\/$/, "")}/accept-invite?token=${inviteToken}`;
     await supabase
       .from("user_invitations")
       .update({

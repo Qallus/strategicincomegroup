@@ -5,8 +5,7 @@
 // on every call, so suspending someone or changing their role takes effect
 // immediately.
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { ROLES, ROLE_LABELS, canAccessDashboard, normalizeAppRole, type AppRole } from "@/lib/rbac/roles";
-import { isSelfServeRole } from "@/lib/user-management/self-registration";
+import { ROLES, ROLE_LABELS, canAccessDashboard, isStaffRole, normalizeAppRole, type AppRole } from "@/lib/rbac/roles";
 import { API_TOKEN_PREFIX, type ClientKind } from "./oauth";
 import { sha256 } from "./pkce";
 import { RISKS, type Risk } from "./safety";
@@ -43,9 +42,7 @@ export function mcpAccessFor(profile: { id: string; role: string; status: string
   if (profile.id === "local-preview") return { allowed: false, reason: "Supabase isn't configured in this environment." };
   if (profile.status !== "active") return { allowed: false, reason: "Your SIG account isn't active." };
   if (!canAccessDashboard(profile.role)) return { allowed: false, reason: "Your role doesn't include dashboard access." };
-  // Participants and facilitators can self-register, so dashboard access alone
-  // isn't proof they were vetted (see requireStaffPage in lib/rbac/guard.ts).
-  if (isSelfServeRole(profile.role)) {
+  if (!isStaffRole(profile.role)) {
     return { allowed: false, reason: "AI connectors are available to SIG team members only." };
   }
   return { allowed: true };

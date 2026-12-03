@@ -23,7 +23,6 @@ export async function POST(request: Request) {
       role: body.role,
       inviteMethod: body.inviteMethod ?? "email",
       invitedBy: actor.id,
-      siteUrl: body.siteUrl,
     });
 
     return NextResponse.json({ ok: true, invitation });

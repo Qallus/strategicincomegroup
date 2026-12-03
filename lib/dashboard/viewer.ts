@@ -1,8 +1,7 @@
 import "server-only";
 
 import { PERMISSIONS, can, type Permission } from "@/lib/rbac/permissions";
-import { ROLES, normalizeAppRole, type AppRole } from "@/lib/rbac/roles";
-import { isSelfServeRole } from "@/lib/user-management/self-registration";
+import { ROLES, isStaffRole, normalizeAppRole, type AppRole } from "@/lib/rbac/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { DashboardViewer } from "./types";
 
@@ -22,7 +21,7 @@ export function toViewer(profile: ProfileLike): DashboardViewer {
     permissions,
     isAdmin: role === ROLES.SUPER_ADMIN || role === ROLES.ADMIN,
     isSuperAdmin: role === ROLES.SUPER_ADMIN,
-    isStaff: !isSelfServeRole(role),
+    isStaff: isStaffRole(role),
   };
 }
 
