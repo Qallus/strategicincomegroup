@@ -127,7 +127,8 @@ export async function moveMeeting(me: ClientIdentity, b: Record<string, unknown>
 export async function cancelMeeting(me: ClientIdentity, b: Record<string, unknown>, ip: string | null): Promise<Later> {
   const { booking, type } = await own(me.contactId, String(b.id ?? ""));
   needOpen(booking, type);
-  const gone = await cancelBooking({ booking, type, reason: typeof b.reason === "string" ? b.reason : null, by: "client" });
+  const gone = await cancelBooking({ booking, type, reason: typeof b.reason === "string" ? b.reason : null, by: "client" })
+    .catch((e) => { throw /already/i.test(String(e?.message)) ? new ClientApiError("This meeting is already canceled.", 422) : e; });
   await log(me, "meeting_canceled", gone, ip);
   return () => notifyBookingChanged({ kind: "cancelled", booking: gone, type, by: "client", reason: gone.cancel_reason });
 }

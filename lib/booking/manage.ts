@@ -235,6 +235,10 @@ export async function cancelBooking(opts: { booking: Booking; type: BookingType;
     status: "canceled", cancel_reason: reason, cancelled_at: new Date().toISOString(), cancelled_by: by,
     ics_sequence: (booking.ics_sequence ?? 0) + 1,
   };
+  // Claim it first, so canceling twice at once counts (and emails) once.
+  const { data: claimed, error } = await createSupabaseAdminClient().from("bookings").update({ status: "canceled" }).eq("id", booking.id).neq("status", "canceled").select("id");
+  if (error) throw new Error(error.message);
+  if (!claimed?.length) throw new Error("This appointment is already cancelled.");
   await updateBooking(booking.id, patch);
   return { ...booking, ...patch, status: "canceled", cancelled_by: by } as Booking;
 }

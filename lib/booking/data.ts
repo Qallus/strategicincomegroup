@@ -341,6 +341,8 @@ export async function createBooking(input: {
     console.warn("[booking] notification opt-in columns missing; saving booking without them. Apply 202611190160_booking_notifications.sql.");
     ({ data, error } = await sb.from("bookings").insert(row).select("*").single());
   }
+  // The database re-checks inside the save (202612030350), so two people can't win one slot.
+  if (error && /slot_taken/.test(error.message)) throw new Error("That time was just taken. Please pick another slot.");
   if (error) throw new Error(error.message);
   return data as unknown as Booking;
 }
@@ -546,9 +548,12 @@ export async function createRegistration(input: {
     console.warn("[events] attribution columns missing; saving registration without them. Apply 202611210190_analytics.sql.");
     ({ data, error } = await sb.from("event_registrations").insert(row).select("*").single());
   }
+  if (error && /event_full/.test(error.message)) throw new Error("This event is full.");
   if (error?.code === "23505") throw new Error("You're already signed up for this event.");
   if (error) throw new Error(error.message);
-  return { registration: data as unknown as EventRegistration, waitlisted };
+  const registration = data as unknown as EventRegistration;
+  // The database may have moved it to the waitlist if the last seat went at the same moment.
+  return { registration, waitlisted: registration.status === "waitlisted" };
 }
 
 export async function updateRegistration(id: string, patch: Record<string, unknown>): Promise<void> {
