@@ -1,7 +1,7 @@
 import "server-only";
 import type { WidgetDataResult } from "@/lib/dashboard/types";
 import { PHASES, SOLUTIONS } from "@/lib/public-site/site-data";
-import { clientArticles, clientEvents } from "./cards";
+import { clientArticles, clientEvents, weatherSeed } from "./cards";
 import type { ClientDoc, ClientMessage, ClientTask, MeetingCard, PlanPage, TeamCard } from "./types";
 
 // Made-up client for "View as Client". Nothing here reads a client's record;
@@ -39,8 +39,9 @@ export const samplePlan = (): PlanPage => ({
 
 export async function samplePortalSeed(): Promise<Record<string, WidgetDataResult>> {
   const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
-  const [events, articles] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => [])]);
+  const [events, articles, weather] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => []), weatherSeed()]);
   return {
+    ...weather,
     "c_team:{}": ok(sampleTeam), "c_meeting:{}": ok(sampleMeeting()), "c_events:{}": ok(events), "c_articles:{}": ok(articles),
     "c_messages:{}": ok({ unread: 1, last: { name: "Sample CSA", body: sampleMessages()[1].body, at: sampleMessages()[1].at } }),
     "c_review:{}": ok({ next: date(45) }),

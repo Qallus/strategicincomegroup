@@ -3,14 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Search } from "lucide-react";
-import { featuresFor, groupFeatures } from "@/lib/dashboard/features";
+import { featuresFor, groupFeatures, type Feature } from "@/lib/dashboard/features";
 import type { Permission } from "@/lib/rbac/permissions";
 import { Input } from "@/components/ui/input";
 import { ResponsiveSheet } from "./responsive-panel";
 
-export function AllFeaturesSheet({ open, onOpenChange, permissions }: { open: boolean; onOpenChange: (v: boolean) => void; permissions: Permission[] }) {
+export function AllFeaturesSheet({ open, onOpenChange, permissions, features }: { open: boolean; onOpenChange: (v: boolean) => void; permissions: Permission[]; features?: Feature[] }) {
   const [q, setQ] = React.useState("");
-  const all = React.useMemo(() => featuresFor(permissions), [permissions]);
+  const all = React.useMemo(() => features ?? featuresFor(permissions), [permissions, features]);
   const needle = q.trim().toLowerCase();
   const groups = groupFeatures(all.filter((f) => !needle || [f.label, f.description, f.group, ...(f.keywords ?? [])].join(" ").toLowerCase().includes(needle)));
 
@@ -19,7 +19,7 @@ export function AllFeaturesSheet({ open, onOpenChange, permissions }: { open: bo
       open={open}
       onOpenChange={onOpenChange}
       title="All features"
-      description={`${all.length} features you can open.`}
+      description={`${all.length} ${features ? "pages" : "features"} you can open.`}
       headerExtra={
         <div className="relative pt-2">
           <Search className="pointer-events-none absolute left-3 top-[1.15rem] h-4 w-4 text-muted-foreground" aria-hidden />

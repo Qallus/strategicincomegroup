@@ -32,7 +32,7 @@ export function ClientEvents({ events }: { events: ClientEvent[] }) {
       <div><h1 className="font-serif text-4xl">Events</h1><p className="mt-2 text-lg text-muted-foreground">SIG events you can join.</p></div>
       {done ? <p role="status" className="flex items-center gap-3 rounded-xl border border-brand-sage/40 bg-brand-sage/10 p-4 text-base"><CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> {done}</p> : null}
       {now.length ? (
-        <div className="grid gap-5 lg:grid-cols-2">{now.map((e) => (
+        <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">{now.map((e) => (
           <article key={e.id} className="sig-dash-card flex flex-col overflow-hidden">
             {e.image ? (
               // eslint-disable-next-line @next/next/no-img-element

@@ -56,7 +56,7 @@ export function Appointments({ meetings, options, email, phone, startBooking }: 
       {choosing ? (
         <section className="space-y-3">
           <h2 className="font-serif text-2xl">What would you like to book?</h2>
-          <div className="grid gap-3 sm:grid-cols-2">{options.map((o) => (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{options.map((o) => (
             <button key={o.id} type="button" onClick={() => setMode({ book: o })} className="sig-dash-card p-5 text-left transition hover:border-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span className="block text-lg font-semibold">{o.name}</span>
               <span className="block text-base text-muted-foreground">{o.minutes} minutes with {o.host}</span>

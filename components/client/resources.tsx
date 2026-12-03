@@ -8,7 +8,7 @@ export function ClientResources({ articles }: { articles: ArticleCard[] }) {
       <div><h1 className="font-serif text-4xl">Resources</h1><p className="mt-2 text-lg text-muted-foreground">Articles, services and forms from SIG.</p></div>
       <section className="space-y-4">
         <h2 className="font-serif text-2xl">Articles</h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {articles.map((a) => (
             <Link key={a.href} href={a.href} className="sig-dash-card block overflow-hidden">
               {a.image ? (
@@ -22,7 +22,7 @@ export function ClientResources({ articles }: { articles: ArticleCard[] }) {
       </section>
       <section className="space-y-4">
         <h2 className="font-serif text-2xl">Services</h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {SOLUTIONS.map((s) => <Link key={s.href} href={s.href} className="sig-dash-card block p-5"><span className="block text-lg font-semibold">{s.title}</span><span className="mt-2 line-clamp-3 text-base text-muted-foreground">{s.summary}</span></Link>)}
         </div>
       </section>

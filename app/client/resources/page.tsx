@@ -7,5 +7,5 @@ import { pagesOff } from "@/lib/client/layouts";
 export default async function ClientResourcesPage() {
   await requireClientPage("/client/resources");
   if ((await pagesOff()).includes("resources")) redirect("/client");
-  return <ClientResources articles={await clientArticles(9)} />;
+  return <ClientResources articles={await clientArticles(12)} />;
 }

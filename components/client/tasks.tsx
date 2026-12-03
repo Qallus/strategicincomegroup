@@ -45,7 +45,7 @@ export function ClientTasks({ tasks }: { tasks: ClientTask[] | null }) {
       {error ? <p role="alert" className="text-destructive">{error}</p> : null}
       {done ? <p role="status" className="flex items-center gap-3 rounded-xl border border-brand-sage/40 bg-brand-sage/10 p-4 text-base"><CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> {done}</p> : null}
       {open.length ? (
-        <ul className="space-y-4">{open.map((t) => (
+        <ul className="grid items-start gap-4 xl:grid-cols-2">{open.map((t) => (
           <li key={t.id} className="sig-dash-card space-y-3 p-5 sm:p-6">
             <h2 className="break-words font-serif text-2xl leading-snug">{t.title}</h2>
             {t.due ? <p className={t.due < today() ? "text-base font-semibold text-destructive" : "text-base font-semibold"}>{dueText(t.due)}</p> : null}

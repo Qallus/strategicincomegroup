@@ -4,7 +4,7 @@ import { Appointments } from "@/components/client/appointments";
 import { ClientShell } from "@/components/client/client-shell";
 import { ClientDocuments } from "@/components/client/documents";
 import { ClientEvents } from "@/components/client/events";
-import { LookOnly } from "@/components/client/look-only";
+import { LookOnly, PreviewLinks } from "@/components/client/look-only";
 import { ClientMessages } from "@/components/client/messages";
 import { ClientPlanView } from "@/components/client/plan";
 import { ClientResources } from "@/components/client/resources";
@@ -24,14 +24,14 @@ import { ROLES } from "@/lib/rbac/roles";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Client preview", robots: { index: false } };
 
-async function overview() {
+async function overview(off: string[]) {
   const [l, seed] = await Promise.all([resolveLayout(null), samplePortalSeed()]);
   return (
     <DashboardCanvas
       viewer={clientViewer(SAMPLE_NAME)}
       initialPrefs={{ layout: l.layout, whatsNewDismissed: [], getStartedDismissed: true, customized: false }}
       seed={seed}
-      client={{ mode: "preview", layoutUrl: "", dataUrl: null, version: 0, locked: l.locked, resetLabel: "", resetText: "" }}
+      client={{ mode: "try", base: "/client-preview", pagesOff: off, layoutUrl: "", dataUrl: null, version: 0, locked: l.locked, resetLabel: "Reset my page", resetText: "Your changes are removed and you see the page SIG set up for you." }}
     />
   );
 }
@@ -44,7 +44,7 @@ const PAGES: Record<(typeof CLIENT_PAGES)[number]["id"], () => Promise<React.Rea
   events: async () => <ClientEvents events={await clientEventList(NOBODY)} />,
   team: async () => <ClientTeam team={sampleTeam} />,
   plan: async () => <ClientPlanView plan={samplePlan()} base="/client-preview" />,
-  resources: async () => <ClientResources articles={await clientArticles(9)} />,
+  resources: async () => <ClientResources articles={await clientArticles(12)} />,
 };
 
 // "View as Client": the client portal with a made-up client. Super Admins only.
@@ -59,9 +59,9 @@ export default async function ClientPreviewPage({ params }: { params: Promise<{ 
     <ClientShell
       name={SAMPLE_NAME} pagesOff={off} menu base="/client-preview"
       tools={<ViewAsMenu role={ROLES.CLIENT} />}
-      banner={<ViewAsBanner role={ROLES.CLIENT}>Sample client. Buttons are off. <RealClientLink /></ViewAsBanner>}
+      banner={<ViewAsBanner role={ROLES.CLIENT}>{found ? "Sample client. Buttons are off." : "Sample client. Try adding, moving and hiding cards. Nothing is saved."} <RealClientLink /></ViewAsBanner>}
     >
-      <LookOnly>{found ? await PAGES[found.id]() : await overview()}</LookOnly>
+      {found ? <LookOnly>{await PAGES[found.id]()}</LookOnly> : <PreviewLinks pages={CLIENT_PAGES.filter((p) => !off.includes(p.id)).map((p) => p.href)}>{await overview(off)}</PreviewLinks>}
     </ClientShell>
   );
 }

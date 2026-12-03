@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, BookOpen, CalendarCheck, CalendarDays, Compass, FileText, Home, ListChecks, LogOut, MessagesSquare, MoreHorizontal, Phone, Settings, Users, type LucideIcon } from "lucide-react";
+import { Bell, Home, LogOut, MoreHorizontal, Phone, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -11,13 +11,12 @@ import { CLIENT_PAGES } from "@/lib/client/widgets";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { cn } from "@/lib/utils";
 import { COUNTS_CHANGED } from "./counts";
-
-const ICONS: Record<string, LucideIcon> = { messages: MessagesSquare, appointments: CalendarCheck, documents: FileText, tasks: ListChecks, events: CalendarDays, team: Users, plan: Compass, resources: BookOpen };
+import { PAGE_ICONS } from "./features";
 
 /** The client portal frame: same look as the team dashboard, with a short menu. */
 export function ClientShell({ name, pagesOff, menu, base = "/client", tools, banner, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; tools?: React.ReactNode; banner?: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
-  const items = [{ href: base, label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, icon: ICONS[p.id] }))];
+  const items = [{ href: base, label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, icon: PAGE_ICONS[p.id] }))];
   const [more, setMore] = useState(false);
   const [counts, setCounts] = useState({ unread: 0, messages: 0 });
   const live = menu && !banner;
@@ -49,7 +48,7 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", tools, ban
   return (
     <div className="min-h-screen bg-background">
       {menu ? (
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r bg-card lg:flex">
+        <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r bg-card lg:flex">
           <div className="flex h-20 items-center border-b px-6">{logo("h-10")}</div>
           <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto p-3">
             {items.map((i) => (
@@ -65,7 +64,7 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", tools, ban
           </div>
         </aside>
       ) : null}
-      <div className={menu ? "lg:pl-64" : ""}>
+      <div className={menu ? "lg:pl-72" : ""}>
         <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
           <span className={menu ? "lg:hidden" : ""}>{logo("h-7")}</span>
@@ -82,7 +81,7 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", tools, ban
           </div>
           {banner}
         </header>
-        <main className={cn("mx-auto w-full max-w-7xl overflow-x-clip px-4 pt-6 sm:px-6 lg:px-8", menu ? "pb-28 lg:pb-10" : "pb-10")}>{children}</main>
+        <main className={cn("w-full overflow-x-clip px-4 pt-6 sm:px-6 lg:px-8", menu ? "pb-28 lg:pb-10" : "mx-auto max-w-7xl pb-10")}>{children}</main>
       </div>
       {menu ? (
         <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card/95 backdrop-blur lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>

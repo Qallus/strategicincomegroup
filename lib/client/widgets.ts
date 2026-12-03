@@ -1,15 +1,22 @@
-import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Compass, FileText, Handshake, Layers, ListChecks, MapPin, MessagesSquare, Sparkles, Users } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, CloudSun, Compass, FileText, Handshake, Layers, LayoutGrid, ListChecks, MapPin, MessagesSquare, Sparkles, Users } from "lucide-react";
 import type { WidgetDef } from "@/lib/dashboard/registry";
 
 // Cards for the client portal.
+export const WEATHER_PLACES = ["phoenix", "chandler", "peoria"] as const;
 const card = (d: Omit<WidgetDef, "category" | "access" | "singleton">): WidgetDef => ({ ...d, category: "client", access: "client", singleton: true });
 
 export const CLIENT_WIDGETS: WidgetDef[] = [
+  card({ kind: "c_features", title: "All features", description: "Find and open any page.", icon: LayoutGrid, sizes: ["m", "l"], defaultSize: "m" }),
+  card({
+    kind: "c_weather", title: "Weather", description: "The weather now, and the next three days.", icon: CloudSun, sizes: ["s", "m", "l"], defaultSize: "m", dataKey: "weather",
+    defaultSettings: { location: "phoenix" },
+    settings: [{ key: "location", label: "Location", type: "select", options: WEATHER_PLACES.map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) })) }],
+  }),
   card({ kind: "c_welcome", title: "Welcome", description: "A short hello from SIG.", icon: Sparkles, sizes: ["m", "l"], defaultSize: "l" }),
   card({ kind: "c_planner", title: "My planner", description: "Your planner, with a button to book a meeting.", icon: Handshake, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
   card({ kind: "c_team", title: "My team", description: "Everyone at SIG who looks after you.", icon: Users, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
-  card({ kind: "c_meeting", title: "Next meeting", description: "When and where they meet you next.", icon: CalendarClock, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_meeting" }),
-  card({ kind: "c_review", title: "Next review", description: "When SIG plans to review their plan.", icon: Compass, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_review" }),
+  card({ kind: "c_meeting", title: "Next meeting", description: "When and where your next meeting is.", icon: CalendarClock, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_meeting" }),
+  card({ kind: "c_review", title: "Next review", description: "When SIG plans to review your plan.", icon: Compass, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_review" }),
   card({ kind: "c_tasks", title: "To-dos", description: "What SIG needs from you, and when.", icon: ListChecks, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_tasks" }),
   card({ kind: "c_documents", title: "Documents", description: "The newest files shared with you.", icon: FileText, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_documents" }),
   card({ kind: "c_messages", title: "Messages", description: "The latest from your SIG team.", icon: MessagesSquare, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_messages" }),

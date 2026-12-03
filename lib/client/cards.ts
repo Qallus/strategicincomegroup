@@ -1,7 +1,8 @@
 import "server-only";
-import { widgetRequest } from "@/lib/dashboard/requests";
+import { makeRequest, widgetRequest } from "@/lib/dashboard/requests";
 import type { DashboardLayout, WidgetDataRequest, WidgetDataResult } from "@/lib/dashboard/types";
 import { getAllPosts } from "@/lib/public-site/posts";
+import { getWeather } from "@/lib/weather/open-meteo";
 import { clientTeam } from "./data";
 import { clientDocs } from "./documents";
 import { clientEventList } from "./events";
@@ -9,6 +10,7 @@ import { pagesOff } from "./layouts";
 import { clientThread, unreadForClient } from "./messages";
 import { nextMeeting } from "./meetings";
 import { reviewCard } from "./plan";
+import { WEATHER_PLACES } from "./widgets";
 import { clientTasks } from "./tasks";
 import type { ArticleCard, ClientTask, DocCard, EventCard, MessageCard, TeamCard } from "./types";
 
@@ -40,7 +42,7 @@ async function cardMessages(w: Who): Promise<MessageCard> {
   return { unread, last: m ? { name: m.from === "client" ? "You" : m.name, body: (m.body || "Sent a file").slice(0, 140), at: m.at } : null };
 }
 
-const LOADERS: Record<string, (who: Who) => Promise<unknown>> = {
+const LOADERS: Record<string, (who: Who, params: Record<string, unknown>) => Promise<unknown>> = {
   c_team: (w) => clientTeam(w.contactId),
   c_meeting: (w) => nextMeeting(w.contactId),
   c_messages: cardMessages,
@@ -49,6 +51,7 @@ const LOADERS: Record<string, (who: Who) => Promise<unknown>> = {
   c_documents: (w) => cardDocs(w.contactId),
   c_events: (w) => clientEvents(w.contactId),
   c_articles: () => clientArticles(),
+  weather: (_w, p) => getWeather(WEATHER_PLACES.find((x) => x === p.location) ?? "phoenix"),
 };
 
 export async function runClientRequests(who: Who, requests: WidgetDataRequest[]): Promise<Record<string, WidgetDataResult>> {
@@ -58,7 +61,7 @@ export async function runClientRequests(who: Who, requests: WidgetDataRequest[])
   await Promise.all([...new Map(list.map((r) => [r.id, r])).values()].map(async (r) => {
     if (!Object.hasOwn(LOADERS, r.key)) return void (out[r.id] = { ok: false, error: "Not available.", status: 403 });
     try {
-      out[r.id] = { ok: true, data: await LOADERS[r.key](who) };
+      out[r.id] = { ok: true, data: await LOADERS[r.key](who, r.params && typeof r.params === "object" ? r.params : {}) };
     } catch (e) {
       console.error(`[client cards] ${r.key}`, e);
       out[r.id] = { ok: false, error: "This card couldn't load.", status: 500 };
@@ -67,8 +70,14 @@ export async function runClientRequests(who: Who, requests: WidgetDataRequest[])
   return out;
 }
 
-export async function seedFor(who: Who, layout: DashboardLayout) {
-  return runClientRequests(who, layout.rows.flatMap((r) => r.widgets.map(widgetRequest)).filter((r): r is WidgetDataRequest => Boolean(r)));
+/** skipWeather: the live page loads it after it opens, so a slow weather service never holds up a client. */
+export async function seedFor(who: Who, layout: DashboardLayout, { skipWeather = false } = {}) {
+  return runClientRequests(who, layout.rows.flatMap((r) => r.widgets.map(widgetRequest)).filter((r): r is WidgetDataRequest => Boolean(r) && !(skipWeather && r!.key === "weather")));
+}
+/** Weather for pages that don't load their own data. */
+export async function weatherSeed(): Promise<Record<string, WidgetDataResult>> {
+  const all = await Promise.all(WEATHER_PLACES.map((p) => getWeather(p).then((data): [string, WidgetDataResult] => [makeRequest("weather", { location: p }).id, { ok: true, data }]).catch(() => null)));
+  return Object.fromEntries(all.filter((x) => x !== null));
 }
 
 const NOBODY = "00000000-0000-0000-0000-000000000000";
@@ -79,6 +88,6 @@ export async function sampleSeed(): Promise<Record<string, WidgetDataResult>> {
     { role: "csa", name: "Their CSA", title: "Client service associate", photo: null, phone: null, email: null, bookingHref: null },
   ];
   const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
-  const [events, articles] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => [])]);
-  return { "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_messages:{}": ok({ unread: 0, last: null }), "c_review:{}": ok({ next: null }), "c_tasks:{}": ok([]), "c_documents:{}": ok([]), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
+  const [events, articles, weather] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => []), weatherSeed()]);
+  return { ...weather, "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_messages:{}": ok({ unread: 0, last: null }), "c_review:{}": ok({ next: null }), "c_tasks:{}": ok([]), "c_documents:{}": ok([]), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
 }

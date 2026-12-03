@@ -27,8 +27,12 @@ export type DashboardActions = {
 
 /** How the canvas behaves outside the team dashboard. Leave out for the normal team dashboard. */
 export type ClientCanvas = {
-  /** "client" = their own page; "edit" = staff designing a layout; "preview" = read-only. */
-  mode: "client" | "edit" | "preview";
+  /** "client" = their own page; "edit" = staff designing a layout; "preview" = read-only;
+   *  "try" = every control works, but nothing is saved. */
+  mode: "client" | "edit" | "preview" | "try";
+  /** Where the All features links go, and which pages are off. */
+  base?: string;
+  pagesOff?: string[];
   layoutUrl: string;
   dataUrl: string | null;
   version: number;

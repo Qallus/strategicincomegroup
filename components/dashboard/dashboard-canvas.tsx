@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
 import { WIDGET_MAP } from "@/lib/dashboard/registry";
 import { blankLayout, makeWidget, standardLayout, uid } from "@/lib/dashboard/presets";
+import { clientFeatures } from "@/components/client/features";
 import { sanitizeLayout } from "@/lib/dashboard/sanitize";
 import type { DashboardLayout, DashboardPrefs, DashboardRow, DashboardView, DashboardViewer, WidgetDataResult, WidgetSettings, WidgetSize } from "@/lib/dashboard/types";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,8 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
   const [locked, setLocked] = React.useState<string[]>(client?.locked ?? []);
   const [saveError, setSaveError] = React.useState("");
   const readOnly = client?.mode === "preview";
+  const trying = client?.mode === "try";
+  const pages = React.useMemo(() => (client ? clientFeatures(client.base ?? "/client", client.pagesOff ?? []) : undefined), [client]);
   const [save, setSave] = React.useState<SaveState>("idle");
   const [addCard, setAddCard] = React.useState<{ open: boolean; rowId: string | null }>({ open: false, rowId: null });
   const [wizard, setWizard] = React.useState(false);
@@ -105,7 +108,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
   const flush = React.useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
-    if (!dirty.current || readOnly) return;
+    if (!dirty.current || readOnly || trying) return;
     // Client layouts carry a version number, so two saves must never overlap.
     if (client && busy.current) {
       saveTimer.current = setTimeout(() => void flush(), 300);
@@ -132,7 +135,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
     } finally {
       busy.current = false;
     }
-  }, [token, client, readOnly, layoutUrl]);
+  }, [token, client, readOnly, trying, layoutUrl]);
 
   const update = React.useCallback(
     (fn: (l: DashboardLayout) => DashboardLayout, opts: { immediate?: boolean } = {}) => {
@@ -219,6 +222,10 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
 
   /** Client layouts: go back one level (theirs → staff's → SIG default). */
   const resetClient = async () => {
+    if (trying) {
+      setLayout(initialPrefs.layout);
+      return;
+    }
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
     if (busy.current) return setTimeout(() => void resetClient(), 300);
@@ -264,7 +271,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
       openAddCard: (rowId?: string) => setAddCard({ open: true, rowId: rowId ?? null }),
       openPostUpdate: () => setPostUpdate(true),
       openSearch: () => setSearch(true),
-      openFeatures: () => setFeatures(true),
+      openFeatures: () => { if (client?.mode !== "edit") setFeatures(true); },
       updateWidget: (id, patch) => patch.size && ops.widgetSize(id, patch.size),
       updateSettings: ops.widgetSettings,
       removeWidget: ops.widgetRemove,
@@ -416,6 +423,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
               {client ? (
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuItem onSelect={() => setConfirm({ kind: "reset" })}><RotateCcw aria-hidden /> {client.resetLabel}</DropdownMenuItem>
+                  {client.mode === "edit" ? null : <DropdownMenuItem onSelect={() => setFeatures(true)}><LayoutGrid aria-hidden /> All features</DropdownMenuItem>}
                 </DropdownMenuContent>
               ) : <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="text-xs">Layout</DropdownMenuLabel>
@@ -441,7 +449,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
         {customizing ? (
           <div className="sig-pop sticky top-[4.5rem] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-gold/40 bg-background/85 px-3 py-2.5 shadow-lg backdrop-blur-xl sm:px-4">
             <Pencil className="h-4 w-4 text-brand-gold" aria-hidden />
-            <p className="mr-auto text-xs sm:text-sm"><b>Customizing.</b> <span className="text-muted-foreground">Drag the handles to move rows and cards. Changes save automatically.</span></p>
+            <p className="mr-auto text-xs sm:text-sm"><b>Customizing.</b> <span className="text-muted-foreground">Drag the handles to move rows and cards. {trying ? "This is a preview, so changes aren't saved." : "Changes save automatically."}</span></p>
             <Button variant="outline" size="sm" className="rounded-lg" onClick={() => update((l) => ({ ...l, rows: [...l.rows, { id: uid("row"), kind: "cards", title: "New row", hidden: false, collapsed: false, widgets: [] }] }), { immediate: true })}>
               <Plus className="h-3.5 w-3.5" /> Add row
             </Button>
@@ -502,6 +510,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
       </div>
 
       <AddCardSheet open={addCard.open} onOpenChange={(v) => setAddCard((s) => ({ ...s, open: v }))} viewer={viewer} layout={layout} targetRowId={addCard.rowId} onAdd={addWidget} />
+      {pages && client?.mode !== "edit" ? <AllFeaturesSheet open={features} onOpenChange={setFeatures} permissions={[]} features={pages} /> : null}
       {client ? null : <><GetStartedWizard open={wizard} onOpenChange={setWizard} viewer={viewer} onCreate={applyLayout} />
       <AllFeaturesSheet open={features} onOpenChange={setFeatures} permissions={viewer.permissions} />
       <CommandSearch

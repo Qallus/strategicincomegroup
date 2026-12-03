@@ -21,6 +21,8 @@ export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   search: d(() => import("./search")),
   clock: d(() => import("./clock")),
   weather: d(() => import("./weather")),
+  c_weather: d(() => import("./weather")),
+  c_features: d(() => import("./search")),
   markets: Markets,
   ticker: d(() => import("./ticker")),
   notifications: d(() => import("./notifications")),
@@ -53,6 +55,5 @@ export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
 
 export function widgetComponent(kind: string): ComponentType<WidgetProps> | null {
   if (kind.startsWith("stat_")) return Stat;
-  if (kind.startsWith("c_")) return ClientCard;
-  return WIDGET_COMPONENTS[kind] ?? null;
+  return WIDGET_COMPONENTS[kind] ?? (kind.startsWith("c_") ? ClientCard : null);
 }

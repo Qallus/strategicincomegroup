@@ -10,9 +10,10 @@ import { WidgetError, type WidgetProps } from "./shell";
 
 const DAY = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" });
 
+// A client's page never refreshes on a timer: that would keep a login alive.
 export default function WeatherWidget({ widget, preview }: WidgetProps) {
   const req = React.useMemo(() => widgetRequest(widget), [widget]);
-  const { data, error, status, loading, refresh } = useWidgetData<WeatherReport>(req, { refreshMs: preview ? 0 : widgetRefreshMs(widget) });
+  const { data, error, status, loading, refresh } = useWidgetData<WeatherReport>(req, { refreshMs: preview || widget.kind === "c_weather" ? 0 : widgetRefreshMs(widget) });
   const large = widget.size !== "s";
 
   if (loading && !data) {
