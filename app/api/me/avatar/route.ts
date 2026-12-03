@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { requireActiveProfile } from "@/lib/user-management/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -8,6 +9,8 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const BUCKET = "sig-media";
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   let me;
   try {
     const token = request.headers.get("x-sig-action-token") || undefined;
@@ -45,6 +48,8 @@ export async function POST(request: Request) {
 
 // Remove the profile photo (falls back to initials).
 export async function DELETE(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     const token = request.headers.get("x-sig-action-token") || undefined;
     const me = await requireActiveProfile(request, token);

@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { errorMessage } from "@/lib/errors";
 import { notReady, setShare, staffBytes, staffDocs, staffOpen, staffUpload } from "@/lib/client/documents";
 import { loadAccount } from "@/lib/client/admin";
@@ -33,6 +34,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   let me;
   try { me = await requireParticipantManager(request); } catch (e) { return denied(e); }
   try {

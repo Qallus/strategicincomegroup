@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -56,13 +57,13 @@ function parseCSV(text: string): { headers: string[]; rows: string[][] } {
 }
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
+    const actor = await requireParticipantManager(request);
     const formData = await request.formData();
-    const actionToken = String(formData.get("actionToken") ?? "");
     const contactType = String(formData.get("type") ?? "contact");
     const file = formData.get("file") as File | null;
-
-    const actor = await requireParticipantManager(request, actionToken);
 
     if (!file) return NextResponse.json({ error: "No file provided." }, { status: 400 });
 

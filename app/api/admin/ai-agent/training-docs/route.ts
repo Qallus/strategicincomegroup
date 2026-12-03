@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { requireSuperAdmin } from "@/lib/user-management/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { convertToMarkdown, autoSummary } from "@/lib/ai-agent/training-docs/convert";
@@ -34,6 +35,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     const actor = await requireSuperAdmin(request);
     const form = await request.formData();
@@ -103,9 +106,11 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
+    const actor = await requireSuperAdmin(request);
     const body = await request.json();
-    const actor = await requireSuperAdmin(request, body?.actionToken);
     const { id, actionToken, ...patch } = body ?? {};
     void actionToken;
     if (!id) return NextResponse.json({ error: "id is required." }, { status: 400 });
@@ -119,6 +124,8 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     const actor = await requireSuperAdmin(request);
     const id = new URL(request.url).searchParams.get("id");

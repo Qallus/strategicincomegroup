@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     await requireParticipantManager(request);
     const formData = await request.formData();

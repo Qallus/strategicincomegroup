@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireContentManager } from "@/lib/user-management/auth";
 
@@ -12,10 +13,11 @@ const VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "vide
 const BUCKET_MIME = ["audio/*", "video/*", "image/*", "application/*", "text/*"];
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
+    await requireContentManager(request);
     const formData = await request.formData();
-    const actionToken = String(formData.get("actionToken") || "");
-    await requireContentManager(request, actionToken);
     const file = formData.get("file");
     const intent = String(formData.get("intent") || "media");
 

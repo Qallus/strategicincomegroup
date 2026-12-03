@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { requireSuperAdmin } from "@/lib/user-management/auth";
 import { getAIProvider } from "@/lib/ai/providers";
 
 // Transcribes an uploaded audio blob to text via OpenAI (Whisper). Super-admin gated.
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     await requireSuperAdmin(request);
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { requireActiveProfile } from "@/lib/user-management/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -18,6 +19,8 @@ function kind(type: string): "image" | "audio" | "video" | "file" {
 }
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     await requireActiveProfile(request);
   } catch (err) {

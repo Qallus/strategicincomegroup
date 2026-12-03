@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { errorResponse, HttpError, requireEmployee } from "@/lib/team/api";
 import { slugify } from "@/lib/team/fields";
 import { getEmployeeProfileBySlug } from "@/lib/team/manage";
@@ -21,6 +22,8 @@ const TYPES: Record<string, string> = {
 };
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     const me = await requireEmployee(request);
     const form = await request.formData();

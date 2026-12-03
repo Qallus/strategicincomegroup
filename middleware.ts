@@ -1,12 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { knownBot } from "@/lib/analytics/bots";
-import { OWNER_EMAILS } from "@/lib/auth/owners";
+import { dashboardAccess } from "@/lib/auth/dashboard-access";
 import { checkClientAccess, deniedPath } from "@/lib/client/access";
-import { VIEW_ROLE_COOKIE, previewMaySend, viewedRole } from "@/lib/auth/view-role";
+import { PREVIEW_REFUSAL, VIEW_ROLE_COOKIE, previewMaySend, viewedRole } from "@/lib/auth/view-role";
 import { canOpenDashboardPath } from "@/lib/rbac/route-access";
 import { ROLES, type AppRole } from "@/lib/rbac/roles";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Pages worth counting when an AI crawler / search bot fetches them. Everything
 // else (API, dashboard, framework assets, files) is skipped with one regex test.
@@ -39,22 +38,6 @@ function logBotHit(request: NextRequest, event: NextFetchEvent) {
   } catch {
     /* analytics must never affect the request */
   }
-}
-
-/** Active role for a verified login, or null. Mirrors getCurrentProfile (lib/auth/server.ts). */
-async function dashboardAccess(userId: string, email: string | null): Promise<{ id: string; role: string } | null> {
-  const db = createSupabaseAdminClient();
-  const mail = (email ?? "").trim().toLowerCase();
-  const byId = await db.from("profiles").select("id,email,role,status").or(`id.eq.${userId},auth_user_id.eq.${userId}`).maybeSingle();
-  if (byId.error) throw byId.error;
-  let profile = byId.data;
-  if (!profile && mail) {
-    const byEmail = await db.from("profiles").select("id,email,role,status").eq("email", mail).maybeSingle();
-    if (byEmail.error) throw byEmail.error;
-    profile = byEmail.data;
-  }
-  if (OWNER_EMAILS.has(mail) || OWNER_EMAILS.has((profile?.email ?? "").trim().toLowerCase())) return { id: profile?.id ?? userId, role: ROLES.SUPER_ADMIN };
-  return profile?.status === "active" ? { id: profile.id, role: profile.role } : null;
 }
 
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
@@ -98,7 +81,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     // Can't tell who it is (lookup failed, or the login ran out): refuse, since the cookie says this is a preview.
     const open = /^\/api\/(public|booking|events|client-invite|webhooks|mcp)(\/|$)/.test(request.nextUrl.pathname);
     if (access === undefined || (!access && !claims && !open && request.nextUrl.pathname.startsWith("/api/")) || (access && viewedRole({ id: access.id, role: access.role as AppRole }, viewCookie) !== access.role)) {
-      return NextResponse.json({ error: "Preview mode: saving is off. Switch back to Super Admin first." }, { status: 403 });
+      return NextResponse.json({ error: PREVIEW_REFUSAL }, { status: 403 });
     }
   }
 
@@ -163,9 +146,11 @@ export const config = {
     // middleware over them would do exactly that. That route is protected at the
     // ingress instead, where blocking external traffic costs nothing because
     // loopback delivery never traverses it.
-    // The three client upload routes are excluded too: Next can lose the start of a body that
-    // passes through Node middleware, which broke larger files. Each one checks the login,
-    // two-step login and account itself (requireClient) and refuses staff.
-    "/((?!api/client/(?:documents|messages|photo)$|_next/static|_next/image|favicon.ico|favicon.svg|\\.well-known/workflow|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // Upload routes are excluded too: Next can lose the start of a body that passes through Node
+    // middleware, which broke larger files. The client ones check the login themselves
+    // (requireClient) and refuse staff. The staff ones must call refusePreview
+    // (lib/auth/look-only.ts) first in every handler that isn't a GET, then check the login
+    // before reading the body.
+    "/((?!api/client/(?:documents|messages|photo)$|api/admin/(?:uploads|client-portal/files|client-portal/messages|media-assets/upload|ai-agent/training-docs|contacts/import|email/manual|sms/import-csv)$|api/(?:direct-messages/upload|me/avatar|me/employee-profile/upload|workspace/transcribe)$|_next/static|_next/image|favicon.ico|favicon.svg|\\.well-known/workflow|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

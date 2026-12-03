@@ -5,6 +5,7 @@ import { ROLES, type AppRole } from "@/lib/rbac/roles";
 // middleware uses this too.
 
 export const VIEW_ROLE_COOKIE = "sig-view-role";
+export const PREVIEW_REFUSAL = "Preview mode: saving is off. Switch back to Super Admin first.";
 export const VIEW_ROLE_SECONDS = 8 * 60 * 60;
 /** Dashboards to preview. Client has its own sample portal at /client-preview. */
 export const VIEW_ROLES: readonly AppRole[] = [ROLES.ADMIN, ROLES.TEAM_MEMBER, ROLES.CONTENT_REVIEWER];

@@ -52,7 +52,7 @@ export function SmsContactEmailDialog({
       form.set("recipients", contact.email);
       form.set("subject", subject);
       form.set("text", message);
-      const res = await fetch("/api/admin/email/manual", { method: "POST", body: form });
+      const res = await fetch("/api/admin/email/manual", { method: "POST", headers: { "x-sig-action-token": actionToken ?? "" }, body: form });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Email failed to send.");
       setSent(true);

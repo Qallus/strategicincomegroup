@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -30,6 +31,8 @@ const MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 const BUCKET = "sig-media";
 
 export async function POST(request: Request) {
+  const refused = await refusePreview();
+  if (refused) return refused;
   try {
     await requireParticipantManager(request); // reads x-sig-action-token header
   } catch (err) {
