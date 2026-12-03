@@ -80,7 +80,7 @@ export function hasAuthCookie(cookieHeader: string | null): boolean {
 }
 
 /** Paths that are never public pages. */
-export const NON_PUBLIC_PATH = /^\/(dashboard|client|client-invite|api|_next|website-preview|auth|oauth|login|accept-invite|reset-password|two-factor|access-restricted)(\/|$)/;
+export const NON_PUBLIC_PATH = /^\/(dashboard|client|client-invite|client-preview|api|_next|website-preview|auth|oauth|login|accept-invite|reset-password|two-factor|access-restricted)(\/|$)/;
 
 /** Normalize a page path: leading slash, no query/hash, capped. Null when invalid. */
 export function cleanPath(v: unknown): string | null {

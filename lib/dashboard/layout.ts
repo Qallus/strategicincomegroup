@@ -54,6 +54,10 @@ export async function getDashboardPrefs(viewer: DashboardViewer): Promise<Dashbo
   };
 }
 
+export function previewPrefs(viewer: DashboardViewer): DashboardPrefs {
+  return { layout: sanitizeLayout(undefined, viewer, standardLayout), whatsNewDismissed: [], getStartedDismissed: true, customized: false };
+}
+
 export async function getLayout(viewer: DashboardViewer): Promise<DashboardLayout> {
   return (await getDashboardPrefs(viewer)).layout;
 }

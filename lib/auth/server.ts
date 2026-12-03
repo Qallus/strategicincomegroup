@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { VIEW_ROLE_COOKIE, viewedRole } from "@/lib/auth/view-role";
 import { getVerifiedUser } from "@/lib/auth/claims";
 import { createClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -13,9 +15,20 @@ export type DashboardProfile = {
   role: AppRole;
   status: "active" | "invited" | "pending" | "suspended" | "archived" | "inactive";
   avatarUrl: string | null;
+  /** Their own role, when `role` may be one they are only viewing. */
+  realRole?: AppRole;
 };
 
+export const isPreviewing = (p: DashboardProfile) => Boolean(p.realRole && p.realRole !== p.role);
+
+/** Who is signed in, with the role being viewed ("View as", lib/auth/view-role.ts). Use this for pages. */
 export async function getCurrentProfile(): Promise<DashboardProfile | null> {
+  const real = await getRealProfile();
+  return real && { ...real, role: viewedRole(real, (await cookies()).get(VIEW_ROLE_COOKIE)?.value), realRole: real.role };
+}
+
+/** Who is signed in, ignoring "View as". */
+export async function getRealProfile(): Promise<DashboardProfile | null> {
   const supabase = await createClient();
 
   if (!supabase) {

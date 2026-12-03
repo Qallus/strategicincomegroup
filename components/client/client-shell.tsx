@@ -14,16 +14,16 @@ import { cn } from "@/lib/utils";
 const ICONS: Record<string, LucideIcon> = { appointments: CalendarCheck, documents: FileText, tasks: ListChecks, events: CalendarDays, team: Users, resources: BookOpen };
 
 /** The client portal frame: same look as the team dashboard, with a short menu. */
-export function ClientShell({ name, pagesOff, menu, children }: { name: string; pagesOff: string[]; menu: boolean; children: React.ReactNode }) {
+export function ClientShell({ name, pagesOff, menu, base = "/client", tools, banner, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; tools?: React.ReactNode; banner?: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
-  const items = [{ href: "/client", label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href, label: p.label, icon: ICONS[p.id] }))];
+  const items = [{ href: base, label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, icon: ICONS[p.id] }))];
   const [more, setMore] = useState(false);
   const bar = items.slice(0, 4).map((i) => (i.label === "Appointments" ? { ...i, label: "Book" } : i));
   const rest = items.slice(4);
   const tab = (active: boolean) => cn("flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-primary" : "text-muted-foreground");
-  const on = (href: string) => (href === "/client" ? path === href : path === href || path.startsWith(`${href}/`));
+  const on = (href: string) => (href === base ? path === href : path === href || path.startsWith(`${href}/`));
   const logo = (cls: string) => (
-    <Link href="/client" aria-label="Overview">
+    <Link href={base} aria-label="Overview">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/sig-logo.png" alt="Strategic Income Group" className={cn(cls, "w-auto object-contain dark:hidden")} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -49,13 +49,17 @@ export function ClientShell({ name, pagesOff, menu, children }: { name: string; 
         </aside>
       ) : null}
       <div className={menu ? "lg:pl-64" : ""}>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
+          <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
           <span className={menu ? "lg:hidden" : ""}>{logo("h-7")}</span>
           <div className="ml-auto flex items-center gap-2">
             <span className="hidden text-base font-medium sm:block">{name}</span>
+            {tools}
             <ThemeToggle />
-            <form action="/auth/logout" method="post"><Button type="submit" variant="outline" className="h-10"><LogOut className="h-4 w-4" aria-hidden /> Sign out</Button></form>
+            {banner ? null : <form action="/auth/logout" method="post"><Button type="submit" variant="outline" className="h-10"><LogOut className="h-4 w-4" aria-hidden /> Sign out</Button></form>}
           </div>
+          </div>
+          {banner}
         </header>
         <main className={cn("mx-auto w-full max-w-7xl overflow-x-clip px-4 pt-6 sm:px-6 lg:px-8", menu ? "pb-28 lg:pb-10" : "pb-10")}>{children}</main>
       </div>

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentProfile } from "@/lib/auth/server";
+import { getCurrentProfile, isPreviewing } from "@/lib/auth/server";
 import { can, type Permission } from "@/lib/rbac/permissions";
 import { isStaffRole } from "@/lib/rbac/roles";
 
@@ -12,7 +12,7 @@ import { isStaffRole } from "@/lib/rbac/roles";
 export async function requirePagePermission(permission: Permission, path = "/dashboard") {
   const profile = await getCurrentProfile();
   if (!profile) redirect(`/login?next=${encodeURIComponent(path)}`);
-  if (profile.status !== "active" || !can(profile.role, permission)) redirect("/access-restricted");
+  if (profile.status !== "active" || !can(profile.role, permission)) redirect(isPreviewing(profile) ? "/dashboard" : "/access-restricted");
   return profile;
 }
 
@@ -20,6 +20,6 @@ export async function requirePagePermission(permission: Permission, path = "/das
 export async function requireStaffPage(path = "/dashboard") {
   const profile = await getCurrentProfile();
   if (!profile) redirect(`/login?next=${encodeURIComponent(path)}`);
-  if (profile.status !== "active" || !isStaffRole(profile.role)) redirect("/access-restricted");
+  if (profile.status !== "active" || !isStaffRole(profile.role)) redirect(isPreviewing(profile) ? "/dashboard" : "/access-restricted");
   return profile;
 }

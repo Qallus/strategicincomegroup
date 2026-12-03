@@ -6,7 +6,7 @@ import { siteUrl } from "@/lib/public-site/seo";
 // and cited); the dashboard, API and editor preview are not. The preview host is
 // closed entirely so it never competes with the live site.
 
-const PRIVATE = ["/dashboard", "/client", "/client-invite", "/api/", "/website-preview", "/auth/", "/oauth/", "/login", "/accept-invite", "/reset-password", "/two-factor", "/access-restricted", "/book/manage"];
+const PRIVATE = ["/dashboard", "/client", "/client-invite", "/client-preview", "/api/", "/website-preview", "/auth/", "/oauth/", "/login", "/accept-invite", "/reset-password", "/two-factor", "/access-restricted", "/book/manage"];
 
 // AI crawlers SIG explicitly welcomes (search + citation agents and training crawlers).
 const AI_AGENTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Claude-SearchBot", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended"];

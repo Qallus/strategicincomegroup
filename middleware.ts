@@ -3,13 +3,14 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { knownBot } from "@/lib/analytics/bots";
 import { OWNER_EMAILS } from "@/lib/auth/owners";
 import { checkClientAccess, deniedPath } from "@/lib/client/access";
+import { VIEW_ROLE_COOKIE, previewMaySend, viewedRole } from "@/lib/auth/view-role";
 import { canOpenDashboardPath } from "@/lib/rbac/route-access";
-import { ROLES } from "@/lib/rbac/roles";
+import { ROLES, type AppRole } from "@/lib/rbac/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Pages worth counting when an AI crawler / search bot fetches them. Everything
 // else (API, dashboard, framework assets, files) is skipped with one regex test.
-const BOT_SKIP = /^\/(api|_next|dashboard|client|client-invite|website-preview|auth|oauth|login|accept-invite|reset-password|two-factor|access-restricted)(\/|$)/;
+const BOT_SKIP = /^\/(api|_next|dashboard|client|client-invite|client-preview|website-preview|auth|oauth|login|accept-invite|reset-password|two-factor|access-restricted)(\/|$)/;
 const FILE_EXT = /\.[a-z0-9]{2,5}$/i;
 const BOT_FILES = new Set(["/robots.txt", "/sitemap.xml", "/llms.txt"]);
 
@@ -41,19 +42,19 @@ function logBotHit(request: NextRequest, event: NextFetchEvent) {
 }
 
 /** Active role for a verified login, or null. Mirrors getCurrentProfile (lib/auth/server.ts). */
-async function dashboardAccess(userId: string, email: string | null): Promise<{ role: string } | null> {
+async function dashboardAccess(userId: string, email: string | null): Promise<{ id: string; role: string } | null> {
   const db = createSupabaseAdminClient();
   const mail = (email ?? "").trim().toLowerCase();
-  const byId = await db.from("profiles").select("email,role,status").or(`id.eq.${userId},auth_user_id.eq.${userId}`).maybeSingle();
+  const byId = await db.from("profiles").select("id,email,role,status").or(`id.eq.${userId},auth_user_id.eq.${userId}`).maybeSingle();
   if (byId.error) throw byId.error;
   let profile = byId.data;
   if (!profile && mail) {
-    const byEmail = await db.from("profiles").select("email,role,status").eq("email", mail).maybeSingle();
+    const byEmail = await db.from("profiles").select("id,email,role,status").eq("email", mail).maybeSingle();
     if (byEmail.error) throw byEmail.error;
     profile = byEmail.data;
   }
-  if (OWNER_EMAILS.has(mail) || OWNER_EMAILS.has((profile?.email ?? "").trim().toLowerCase())) return { role: ROLES.SUPER_ADMIN };
-  return profile?.status === "active" ? { role: profile.role } : null;
+  if (OWNER_EMAILS.has(mail) || OWNER_EMAILS.has((profile?.email ?? "").trim().toLowerCase())) return { id: profile?.id ?? userId, role: ROLES.SUPER_ADMIN };
+  return profile?.status === "active" ? { id: profile.id, role: profile.role } : null;
 }
 
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
@@ -87,6 +88,19 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   // rotated cookies to the response, without a live call that could log someone out on a
   // network blip. What it returns is NOT proof of who someone is (it is just the cookie).
   const { data: { session } } = await supabase.auth.getSession();
+
+  // "View as" is look only: refuse anything that would save or send.
+  const viewCookie = request.cookies.get(VIEW_ROLE_COOKIE)?.value;
+  if (viewCookie && !["GET", "HEAD", "OPTIONS"].includes(request.method) && !previewMaySend(request.nextUrl.pathname)) {
+    const token = session?.access_token;
+    const claims = token ? (await supabase.auth.getClaims(token).catch(() => null))?.data?.claims : null;
+    const access = claims?.sub ? await dashboardAccess(claims.sub, typeof claims.email === "string" ? claims.email : null).catch(() => undefined) : null;
+    // Can't tell who it is (lookup failed, or the login ran out): refuse, since the cookie says this is a preview.
+    const open = /^\/api\/(public|booking|events|client-invite|webhooks|mcp)(\/|$)/.test(request.nextUrl.pathname);
+    if (access === undefined || (!access && !claims && !open && request.nextUrl.pathname.startsWith("/api/")) || (access && viewedRole({ id: access.id, role: access.role as AppRole }, viewCookie) !== access.role)) {
+      return NextResponse.json({ error: "Preview mode: saving is off. Switch back to Super Admin first." }, { status: 403 });
+    }
+  }
 
   // Dashboard pages: decide access here, before the page can run. Nothing clears cookies.
   let path: string;
@@ -122,7 +136,9 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
       }
       const access = await dashboardAccess(claims.sub, typeof claims.email === "string" ? claims.email : null);
       if (access?.role === ROLES.CLIENT) return go("/client");
-      if (!access || !canOpenDashboardPath(access.role, path)) return go("/access-restricted");
+      const role = access && viewedRole({ id: access.id, role: access.role as AppRole }, viewCookie);
+      // While viewing as another role, stay inside the dashboard so the way back is always on screen.
+      if (!role || !canOpenDashboardPath(role, path)) return go(access && role !== access.role ? "/dashboard" : "/access-restricted");
     } catch {
       return new NextResponse("This page is temporarily unavailable. Please refresh in a moment.", { status: 503, headers: { "retry-after": "5" } });
     }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { CheckCircle2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AuthMessage, AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
-import { getCurrentProfile } from "@/lib/auth/server";
+import { getRealProfile } from "@/lib/auth/server";
 import { ROLE_LABELS } from "@/lib/rbac/roles";
 import { mcpAccessFor } from "@/lib/mcp/auth";
 import { checkAuthorizeParams, pickAuthorizeParams, redirectWith } from "@/lib/mcp/authorize";
@@ -42,7 +42,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   }
   const { req } = check;
 
-  const profile = await getCurrentProfile();
+  const profile = await getRealProfile();
   if (!profile) {
     const back = `/oauth/authorize?${new URLSearchParams(params as Record<string, string>)}`;
     redirect(`/login?next=${encodeURIComponent(back)}`);

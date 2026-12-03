@@ -7,6 +7,7 @@ import { ChevronDown, LogOut, Menu, Search, PanelLeft, X, MessageSquareText } fr
 import { DashboardActionTokenProvider } from "@/components/layout/dashboard-action-token";
 import { DmUnreadProvider, useDmUnread } from "@/components/direct-messages/dm-unread";
 import { InstallAppButton } from "@/components/pwa/install-app-button";
+import { ViewAsBanner, ViewAsMenu } from "@/components/layout/view-as";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { dashboardNav, type NavEntry, type NavGroup, type NavLeaf } from "@/components/layout/dashboard-nav";
 import { Button } from "@/components/ui/button";
@@ -162,8 +163,8 @@ export function DashboardShell({ actionToken, children, profile }: DashboardShel
             </Button>
             {/* Mobile: SIG mark (the sidebar logo covers desktop) */}
             <Link href="/dashboard" aria-label="Dashboard" className="shrink-0 lg:hidden">
-              <img src="/brand/sig-logo.png" alt="SIG" className="h-7 w-auto object-contain dark:hidden" />
-              <img src="/brand/sig-logo-white.png" alt="SIG" className="hidden h-7 w-auto object-contain dark:block" />
+              <img src="/brand/sig-logo.png" alt="SIG" className="h-7 w-auto max-w-24 object-contain object-left dark:hidden sm:max-w-none" />
+              <img src="/brand/sig-logo-white.png" alt="SIG" className="hidden h-7 w-auto max-w-24 object-contain object-left dark:block sm:max-w-none" />
             </Link>
             {/* Desktop: collapse/expand */}
             <Button
@@ -181,14 +182,15 @@ export function DashboardShell({ actionToken, children, profile }: DashboardShel
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input className="pl-9" placeholder="Search participants, waves, tags..." />
             </div>
-            <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+            <div className="ml-auto flex items-center gap-1 sm:gap-3">
               {/* Install prompt takes room on small screens — desktop/tablet only */}
               <span className="hidden sm:inline-flex">
                 <InstallAppButton />
               </span>
               <MessagesBell />
+              {profile.realRole === ROLES.SUPER_ADMIN ? <ViewAsMenu role={profile.role} /> : null}
               <ThemeToggle />
-              <div className="hidden text-right sm:block">
+              <div className="hidden whitespace-nowrap text-right sm:block">
                 <p className="text-sm font-medium">{displayName}</p>
                 <p className="text-xs text-muted-foreground">{ROLE_LABELS[profile.role]}</p>
               </div>
@@ -208,6 +210,7 @@ export function DashboardShell({ actionToken, children, profile }: DashboardShel
               </form>
             </div>
           </div>
+          {profile.realRole && profile.realRole !== profile.role ? <ViewAsBanner role={profile.role} /> : null}
         </header>
 
         <DashboardActionTokenProvider token={actionToken}>

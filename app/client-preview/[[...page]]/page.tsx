@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { Appointments } from "@/components/client/appointments";
+import { ClientShell } from "@/components/client/client-shell";
+import { ClientDocuments } from "@/components/client/documents";
+import { ClientEvents } from "@/components/client/events";
+import { LookOnly } from "@/components/client/look-only";
+import { ClientResources } from "@/components/client/resources";
+import { ClientTasks } from "@/components/client/tasks";
+import { ClientTeam } from "@/components/client/team";
+import { DashboardCanvas } from "@/components/dashboard/dashboard-canvas";
+import { RealClientLink, ViewAsBanner, ViewAsMenu } from "@/components/layout/view-as";
+import { getRealProfile } from "@/lib/auth/server";
+import { clientArticles } from "@/lib/client/cards";
+import { clientEventList } from "@/lib/client/events";
+import { clientViewer } from "@/lib/client/layout-rules";
+import { pagesOff, resolveLayout } from "@/lib/client/layouts";
+import { NOBODY, SAMPLE_NAME, sampleDocs, sampleMeeting, samplePortalSeed, sampleTasks, sampleTeam } from "@/lib/client/sample";
+import { CLIENT_PAGES } from "@/lib/client/widgets";
+import { ROLES } from "@/lib/rbac/roles";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Client preview", robots: { index: false } };
+
+async function overview() {
+  const [l, seed] = await Promise.all([resolveLayout(null), samplePortalSeed()]);
+  return (
+    <DashboardCanvas
+      viewer={clientViewer(SAMPLE_NAME)}
+      initialPrefs={{ layout: l.layout, whatsNewDismissed: [], getStartedDismissed: true, customized: false }}
+      seed={seed}
+      client={{ mode: "preview", layoutUrl: "", dataUrl: null, version: 0, locked: l.locked, resetLabel: "", resetText: "" }}
+    />
+  );
+}
+
+const PAGES: Record<(typeof CLIENT_PAGES)[number]["id"], () => Promise<React.ReactNode>> = {
+  appointments: async () => <Appointments meetings={[sampleMeeting()]} options={[]} email={null} phone={null} startBooking={false} />,
+  documents: async () => <ClientDocuments docs={sampleDocs()} missing={false} />,
+  tasks: async () => <ClientTasks tasks={sampleTasks()} />,
+  events: async () => <ClientEvents events={await clientEventList(NOBODY)} />,
+  team: async () => <ClientTeam team={sampleTeam} />,
+  resources: async () => <ClientResources articles={await clientArticles(9)} />,
+};
+
+// "View as Client": the client portal with a made-up client. Super Admins only.
+export default async function ClientPreviewPage({ params }: { params: Promise<{ page?: string[] }> }) {
+  const me = await getRealProfile();
+  if (!me) redirect("/login?next=/client-preview");
+  if (me.status !== "active" || me.role !== ROLES.SUPER_ADMIN) redirect("/access-restricted");
+  const [{ page }, off] = await Promise.all([params, pagesOff()]);
+  const found = CLIENT_PAGES.find((p) => p.id === page?.[0]);
+  if (page && (page.length > 1 || !found || off.includes(found.id))) notFound();
+  return (
+    <ClientShell
+      name={SAMPLE_NAME} pagesOff={off} menu base="/client-preview"
+      tools={<ViewAsMenu role={ROLES.CLIENT} />}
+      banner={<ViewAsBanner role={ROLES.CLIENT}>Sample client. Buttons are off. <RealClientLink /></ViewAsBanner>}
+    >
+      <LookOnly>{found ? await PAGES[found.id]() : await overview()}</LookOnly>
+    </ClientShell>
+  );
+}

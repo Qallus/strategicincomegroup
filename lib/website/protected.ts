@@ -17,6 +17,7 @@ export const PROTECTED_ROUTES = [
   "/dashboard",
   "/client",
   "/client-invite",
+  "/client-preview",
   "/login",
   "/accept-invite",
   "/reset-password",

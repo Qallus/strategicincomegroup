@@ -1,0 +1,37 @@
+import "server-only";
+import type { WidgetDataResult } from "@/lib/dashboard/types";
+import { clientArticles, clientEvents } from "./cards";
+import type { ClientDoc, ClientTask, MeetingCard, TeamCard } from "./types";
+
+// Made-up client for "View as Client". Nothing here reads a client's record;
+// events and articles are the same ones on the public site.
+export const NOBODY = "00000000-0000-0000-0000-000000000000";
+const days = (n: number) => new Date(Date.now() + n * 86_400_000);
+const date = (n: number) => days(n).toLocaleDateString("en-CA", { timeZone: "America/Phoenix" });
+
+export const SAMPLE_NAME = "Pat";
+export const sampleTeam: TeamCard[] = [
+  { role: "planner", name: "Sample Planner", title: "CERTIFIED FINANCIAL PLANNER®", photo: null, phone: null, email: null, bookingHref: null },
+  { role: "csa", name: "Sample CSA", title: "Client Service Associate", photo: null, phone: null, email: null, bookingHref: null },
+];
+export function sampleMeeting(): MeetingCard {
+  const start = days(9);
+  start.setUTCHours(17, 0, 0, 0);
+  return { id: NOBODY, reference: "SAMPLE", name: "Annual review", host: "Sample Planner", start: start.toISOString(), end: new Date(+start + 3_600_000).toISOString(), timezone: "America/Phoenix", where: "SIG office", status: "confirmed", upcoming: true, canChange: true, cutoff: days(8).toISOString(), maxAdvanceDays: 60 };
+}
+const doc = (id: string, title: string, category: string, from: string, ago: number, isNew = false): ClientDoc => ({ id, title, fileName: `${title}.pdf`, category, size: 480_000, at: days(-ago).toISOString(), from, isNew });
+export const sampleDocs = () => [doc("1", "Quarterly statement", "statements", "SIG", 2, true), doc("2", "Your financial plan", "plan", "SIG", 20), doc("3", "Tax return", "taxes", "You", 30)];
+export const sampleTasks = (): ClientTask[] => [
+  { id: "1", title: "Upload your tax return", details: "Please include every page.", due: date(12), wantsFile: true, status: "open", doneAt: null },
+  { id: "2", title: "Check your beneficiaries", details: null, due: date(20), wantsFile: false, status: "open", doneAt: null },
+  { id: "3", title: "Confirm your address", details: null, due: null, wantsFile: false, status: "done", doneAt: days(-5).toISOString() },
+];
+
+export async function samplePortalSeed(): Promise<Record<string, WidgetDataResult>> {
+  const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
+  const [events, articles] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => [])]);
+  return {
+    "c_team:{}": ok(sampleTeam), "c_meeting:{}": ok(sampleMeeting()), "c_events:{}": ok(events), "c_articles:{}": ok(articles),
+    "c_tasks:{}": ok(sampleTasks().filter((t) => t.status === "open")), "c_documents:{}": ok(sampleDocs().filter((d) => d.from !== "You")),
+  };
+}

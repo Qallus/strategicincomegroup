@@ -2,7 +2,7 @@
 // Cross-site POSTs are refused (Origin / Sec-Fetch-Site), so another site
 // can't make a signed-in person approve an app without seeing the page.
 import { NextResponse } from "next/server";
-import { getCurrentProfile } from "@/lib/auth/server";
+import { getRealProfile } from "@/lib/auth/server";
 import { mcpAccessFor } from "@/lib/mcp/auth";
 import { checkAuthorizeParams, issueCode, pickAuthorizeParams, redirectWith } from "@/lib/mcp/authorize";
 import { baseUrl } from "@/lib/mcp/oauth";
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     return NextResponse.redirect(redirectWith(req.redirectUri, { error: "access_denied", error_description: "The person declined.", state: req.state }), 303);
   }
 
-  const profile = await getCurrentProfile();
+  const profile = await getRealProfile();
   if (!profile) {
     const back = `/oauth/authorize?${new URLSearchParams(params as Record<string, string>)}`;
     return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(back)}`, baseUrl(request)), 303);

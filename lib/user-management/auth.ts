@@ -1,4 +1,6 @@
 import { ROLES, normalizeAppRole } from "@/lib/rbac/roles";
+import { cookies } from "next/headers";
+import { VIEW_ROLE_COOKIE, viewedRole } from "@/lib/auth/view-role";
 import { verifyAdminActionToken } from "@/lib/auth/action-token";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +13,7 @@ export async function requireUserManager(request?: Request, actionToken?: string
   const { profile, error } = await getProfileForAuthUser(user);
 
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active admin profile required.");
   }
@@ -28,7 +30,7 @@ export async function requireParticipantManager(request?: Request, actionToken?:
   const { profile, error } = await getProfileForAuthUser(user);
 
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active dashboard profile required.");
   }
@@ -45,7 +47,7 @@ export async function requireContentManager(request?: Request, actionToken?: str
   const { profile, error } = await getProfileForAuthUser(user);
 
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active dashboard profile required.");
   }
@@ -62,7 +64,7 @@ export async function requireAdminManager(request?: Request, actionToken?: strin
   const { profile, error } = await getProfileForAuthUser(user);
 
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active admin profile required.");
   }
@@ -80,7 +82,7 @@ export async function requireExperienceManager(request?: Request, actionToken?: 
   const { profile, error } = await getProfileForAuthUser(user);
 
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active admin profile required.");
   }
@@ -99,7 +101,7 @@ export async function requireFacilitator(request?: Request, actionToken?: string
   const { profile, error } = await getProfileForAuthUser(user);
 
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active profile required.");
   }
@@ -116,7 +118,7 @@ export async function requireSuperAdmin(request?: Request, actionToken?: string 
   const { profile, error } = await getProfileForAuthUser(user);
 
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active admin profile required.");
   }
@@ -133,7 +135,7 @@ export async function requireActiveProfile(request?: Request, actionToken?: stri
   const { user } = await getAuthenticatedUser(request, actionToken);
   const { profile, error } = await getProfileForAuthUser(user);
   if (error) throw error;
-  const role = normalizeResolvedRole(profile, user.email);
+  const role = await resolveRole(profile, user.email);
   if (!profile || profile.status !== "active") {
     throw new Error("Active profile required.");
   }
@@ -170,6 +172,19 @@ async function getAuthenticatedUser(request?: Request, actionToken?: string | nu
   }
 
   throw new Error("Authentication required.");
+}
+
+/** Their role, or the one a Super Admin is viewing as (lib/auth/view-role.ts). Calls with no cookie are unchanged. */
+async function resolveRole(profile: { id: string; email?: string | null; role?: string | null } | null, authEmail?: string | null) {
+  const role = normalizeResolvedRole(profile, authEmail);
+  if (!profile || role !== ROLES.SUPER_ADMIN) return role;
+  let cookie: string | undefined;
+  try {
+    cookie = (await cookies()).get(VIEW_ROLE_COOKIE)?.value;
+  } catch {
+    /* not inside a web request */
+  }
+  return viewedRole({ role, id: profile.id }, cookie);
 }
 
 function normalizeResolvedRole(profile: { email?: string | null; role?: string | null } | null, authEmail?: string | null) {

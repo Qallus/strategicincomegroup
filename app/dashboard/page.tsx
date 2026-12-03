@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { getCurrentProfile } from "@/lib/auth/server";
+import { getCurrentProfile, isPreviewing } from "@/lib/auth/server";
 import { toViewer } from "@/lib/dashboard/viewer";
-import { getDashboardPrefs } from "@/lib/dashboard/layout";
+import { getDashboardPrefs, previewPrefs } from "@/lib/dashboard/layout";
 import { runDataRequests } from "@/lib/dashboard/data";
 import { widgetRequest } from "@/lib/dashboard/requests";
 import type { WidgetDataRequest } from "@/lib/dashboard/types";
@@ -17,7 +17,8 @@ export default async function DashboardPage() {
   if (!profile) redirect("/login?next=/dashboard");
 
   const viewer = toViewer(profile);
-  const prefs = await getDashboardPrefs(viewer);
+  // Viewing as another role shows that role's starting layout, not the Super Admin's own.
+  const prefs = isPreviewing(profile) ? previewPrefs(viewer) : await getDashboardPrefs(viewer);
 
   const requests = new Map<string, WidgetDataRequest>();
   for (const row of prefs.layout.rows) {
