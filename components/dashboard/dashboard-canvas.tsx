@@ -387,7 +387,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
             <h1 className="mt-1 truncate font-serif text-[1.75rem] leading-tight tracking-tight sm:text-4xl">{client?.heading ?? (client && !firstName ? "Welcome" : greeting(firstName, hour))}</h1>
           </div>
           {readOnly ? null : <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 inline-flex min-w-[4.5rem] items-center justify-end gap-1 text-[11px] text-muted-foreground" aria-live="polite">
+            <span className={cn("inline-flex items-center justify-end gap-1 text-[11px] text-muted-foreground", client ? "sm:mr-1 sm:min-w-[4.5rem]" : "mr-1 min-w-[4.5rem]")} aria-live="polite">
               {save === "saving" ? <><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Saving</> : save === "saved" ? <><Check className="h-3 w-3 text-brand-sage" aria-hidden /> Saved</> : save === "error" ? <><CloudOff className="h-3 w-3 text-destructive" aria-hidden /> Not saved</> : null}
             </span>
             <ToggleGroup type="single" value={layout.view} onValueChange={(v) => v && setView(v as DashboardView)} aria-label="Dashboard view">
