@@ -21,6 +21,7 @@ export type NotificationType =
   | "client_file"
   | "client_task"
   | "client_message"
+  | "client_change"
   | "system_alert";
 
 /** Alert severity. Leave unset for an ordinary notification (not shown in the Alerts feed). */

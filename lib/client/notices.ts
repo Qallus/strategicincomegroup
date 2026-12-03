@@ -15,6 +15,7 @@ const KINDS = {
   message: { title: "You have a new message from SIG", href: "/client/messages" },
   document: { title: "SIG shared a file with you", href: "/client/documents" },
   task: { title: "SIG has a new to-do for you", href: "/client/tasks" },
+  profile: { title: "SIG answered your change request", href: "/client/profile" },
 } as const;
 export type NoticeKind = keyof typeof KINDS;
 const EMAIL_GAP = 10 * 60_000;

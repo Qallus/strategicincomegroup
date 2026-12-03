@@ -6,6 +6,7 @@ import { ClientDocuments } from "@/components/client/documents";
 import { ClientEvents } from "@/components/client/events";
 import { LookOnly } from "@/components/client/look-only";
 import { ClientMessages } from "@/components/client/messages";
+import { ClientPlanView } from "@/components/client/plan";
 import { ClientResources } from "@/components/client/resources";
 import { ClientTasks } from "@/components/client/tasks";
 import { ClientTeam } from "@/components/client/team";
@@ -16,7 +17,7 @@ import { clientArticles } from "@/lib/client/cards";
 import { clientEventList } from "@/lib/client/events";
 import { clientViewer } from "@/lib/client/layout-rules";
 import { pagesOff, resolveLayout } from "@/lib/client/layouts";
-import { NOBODY, SAMPLE_NAME, sampleDocs, sampleMeeting, sampleMessages, samplePortalSeed, sampleTasks, sampleTeam } from "@/lib/client/sample";
+import { NOBODY, SAMPLE_NAME, sampleDocs, sampleMeeting, sampleMessages, samplePlan, samplePortalSeed, sampleTasks, sampleTeam } from "@/lib/client/sample";
 import { CLIENT_PAGES } from "@/lib/client/widgets";
 import { ROLES } from "@/lib/rbac/roles";
 
@@ -42,6 +43,7 @@ const PAGES: Record<(typeof CLIENT_PAGES)[number]["id"], () => Promise<React.Rea
   tasks: async () => <ClientTasks tasks={sampleTasks()} />,
   events: async () => <ClientEvents events={await clientEventList(NOBODY)} />,
   team: async () => <ClientTeam team={sampleTeam} />,
+  plan: async () => <ClientPlanView plan={samplePlan()} base="/client-preview" />,
   resources: async () => <ClientResources articles={await clientArticles(9)} />,
 };
 

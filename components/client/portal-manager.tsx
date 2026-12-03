@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Eye, FolderLock, LayoutGrid, Mail, MessagesSquare, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
+import { Ban, Compass, Eye, FolderLock, LayoutGrid, Mail, MessagesSquare, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataView, type DataAction, type DataColumn } from "@/components/dashboard/collection";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
 import { Advisors, ClientDialog, Err, InviteDialog, PortalPages, PortalSettings, ResetDialog, msg, statusText, type Post } from "@/components/client/portal-dialogs";
+import { RedtailCheck } from "@/components/client/redtail-check";
 import type { PortalClient, PortalData } from "@/lib/client/types";
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—");
@@ -68,6 +69,7 @@ export function ClientPortalManager() {
   const pageActions: DataAction<PortalClient>[] = [
     { label: "Messages", icon: MessagesSquare, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/files?tab=messages`); } },
     { label: "Documents and to-dos", icon: FolderLock, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/files`); } },
+    { label: "Plan and requests", icon: Compass, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/files?tab=plan`); } },
     { label: "Edit their page", icon: LayoutGrid, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/layout-editor`); } },
   ];
   if (canInvite) pageActions.push({ label: "Preview as client", icon: Eye, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/preview`); } });
@@ -115,6 +117,7 @@ export function ClientPortalManager() {
               { id: "active", label: "Active", test: (c) => c.status === "active" },
               { id: "invited", label: "Invited", test: (c) => c.status === "invited" },
               { id: "waiting", label: "Needs a reply", test: (c) => Boolean(c.waitingSince) },
+              { id: "change", label: "Change requests", test: (c) => c.wantsChange },
               { id: "paused", label: "Paused", test: (c) => c.status === "paused" },
             ]}
             selectFilters={[
@@ -135,7 +138,7 @@ export function ClientPortalManager() {
         </TabsContent>
         <TabsContent value="pages" className="mt-4"><PortalPages data={data} post={post} /></TabsContent>
         <TabsContent value="advisors" className="mt-4"><Advisors data={data} post={post} /></TabsContent>
-        {data.canConfigure ? <TabsContent value="settings" className="mt-4"><PortalSettings data={data} post={post} /></TabsContent> : null}
+        {data.canConfigure ? <TabsContent value="settings" className="mt-4"><PortalSettings data={data} post={post} /><RedtailCheck /></TabsContent> : null}
       </Tabs>
 
       <InviteDialog open={inviting} portalOn={data.settings.enabled} onClose={() => setInviting(false)} get={get} post={post} />
@@ -151,6 +154,7 @@ function Status({ c }: { c: PortalClient }) {
     <span className="inline-flex shrink-0 items-center gap-1">
       <span className={`rounded-full px-2 py-0.5 text-[11px] ${tone}`}>{statusText(c)}</span>
       {c.waitingSince ? <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 text-[11px] font-medium">Needs a reply</span> : null}
+      {c.wantsChange ? <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 text-[11px] font-medium">Change request</span> : null}
       {c.isTest ? <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">Test</span> : null}
     </span>
   );

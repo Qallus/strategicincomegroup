@@ -5,7 +5,7 @@ import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Mail, Phone } fro
 import { Button } from "@/components/ui/button";
 import { makeRequest } from "@/lib/dashboard/requests";
 import { categoryLabel } from "@/lib/client/files";
-import type { ArticleCard, ClientTask, DocCard, EventCard, MessageCard, MeetingCard, TeamCard } from "@/lib/client/types";
+import type { ArticleCard, ClientTask, DocCard, EventCard, MessageCard, MeetingCard, ReviewCard, TeamCard } from "@/lib/client/types";
 import { CONTACT, OFFICES, PHASES } from "@/lib/public-site/site-data";
 import { useWidgetData } from "../use-widget-data";
 import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton, type WidgetProps } from "./shell";
@@ -81,6 +81,20 @@ function Meeting({ def }: WidgetProps) {
         </div>
       ) : (
         <div className="space-y-3 pt-1"><p className="text-base text-muted-foreground">No meeting booked yet.</p><Button asChild className="h-11 text-base"><Link href={BOOK}>Book a meeting</Link></Button></div>
+      )}</Body>
+    </WidgetShell>
+  );
+}
+
+function Review({ def }: WidgetProps) {
+  const d = useCard<ReviewCard>(def.dataKey);
+  return (
+    <WidgetShell icon={def.icon} title={def.title} href="/client/plan" hrefLabel="My Plan">
+      <Body d={d}>{(r) => (
+        <div className="space-y-3 pt-1">
+          <p className="text-lg font-medium">{r.next ? new Date(`${r.next}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) : "No date set yet."}</p>
+          <Button asChild variant="outline" className="h-11 text-base"><Link href={BOOK}>Book a meeting</Link></Button>
+        </div>
       )}</Body>
     </WidgetShell>
   );
@@ -203,6 +217,7 @@ export default function ClientCard(p: WidgetProps) {
     case "c_planner": return <Team {...p} plannerOnly />;
     case "c_team": return <Team {...p} />;
     case "c_meeting": return <Meeting {...p} />;
+    case "c_review": return <Review {...p} />;
     case "c_messages": return <Messages {...p} />;
     case "c_tasks": return <Tasks {...p} />;
     case "c_documents": return <Documents {...p} />;

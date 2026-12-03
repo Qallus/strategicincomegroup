@@ -32,6 +32,7 @@ const ACTIONS: Record<string, string> = {
   document_shared: "File shared", document_hidden: "File hidden", document_opened: "File opened", document_uploaded: "Sent SIG a file", document_to_cloud: "File saved to SharePoint",
   task_added: "To-do added", task_done: "To-do finished", task_reopened: "To-do reopened", task_canceled: "To-do canceled",
   message_sent: "Message sent", messages_opened: "Messages read by staff",
+  plan_changed: "My Plan updated", change_requested: "Asked to change details", change_canceled: "Canceled a change request", change_done: "Details changed", change_declined: "Change request turned down",
   record_linked: "Website meeting or sign-up linked", record_unlinked: "Meeting or sign-up unlinked",
 };
 

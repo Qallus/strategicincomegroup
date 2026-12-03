@@ -17,7 +17,7 @@ export default async function ClientFilesPage({ params, searchParams }: { params
   return (
     <div className="space-y-6">
       <SectionHeader title={name || "Client"} description="Message this client, share files and ask for what you need." />
-      <ClientFiles accountId={id} contactId={account.contact_id} tab={tab === "messages" || tab === "tasks" ? tab : "documents"} />
+      <ClientFiles accountId={id} contactId={account.contact_id} tab={tab === "messages" || tab === "tasks" || tab === "plan" ? tab : "documents"} />
     </div>
   );
 }

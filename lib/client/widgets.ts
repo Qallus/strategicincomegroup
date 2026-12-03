@@ -1,7 +1,7 @@
-import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, FileText, Handshake, Layers, ListChecks, MapPin, MessagesSquare, Sparkles, Users } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Compass, FileText, Handshake, Layers, ListChecks, MapPin, MessagesSquare, Sparkles, Users } from "lucide-react";
 import type { WidgetDef } from "@/lib/dashboard/registry";
 
-// Cards for the client portal. Each later phase adds its own (reviews).
+// Cards for the client portal.
 const card = (d: Omit<WidgetDef, "category" | "access" | "singleton">): WidgetDef => ({ ...d, category: "client", access: "client", singleton: true });
 
 export const CLIENT_WIDGETS: WidgetDef[] = [
@@ -9,6 +9,7 @@ export const CLIENT_WIDGETS: WidgetDef[] = [
   card({ kind: "c_planner", title: "My planner", description: "Your planner, with a button to book a meeting.", icon: Handshake, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
   card({ kind: "c_team", title: "My team", description: "Everyone at SIG who looks after you.", icon: Users, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
   card({ kind: "c_meeting", title: "Next meeting", description: "When and where they meet you next.", icon: CalendarClock, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_meeting" }),
+  card({ kind: "c_review", title: "Next review", description: "When SIG plans to review their plan.", icon: Compass, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_review" }),
   card({ kind: "c_tasks", title: "To-dos", description: "What SIG needs from you, and when.", icon: ListChecks, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_tasks" }),
   card({ kind: "c_documents", title: "Documents", description: "The newest files shared with you.", icon: FileText, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_documents" }),
   card({ kind: "c_messages", title: "Messages", description: "The latest from your SIG team.", icon: MessagesSquare, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_messages" }),
@@ -28,5 +29,6 @@ export const CLIENT_PAGES = [
   { id: "tasks", href: "/client/tasks", label: "To-dos" },
   { id: "events", href: "/client/events", label: "Events" },
   { id: "team", href: "/client/team", label: "My Team" },
+  { id: "plan", href: "/client/plan", label: "My Plan" },
   { id: "resources", href: "/client/resources", label: "Resources" },
 ] as const;

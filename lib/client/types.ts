@@ -20,6 +20,8 @@ export type PortalClient = {
   createdAt: string;
   /** Their message is the last one, so they're waiting for an answer. */
   waitingSince: string | null;
+  /** They asked SIG to change their details. */
+  wantsChange: boolean;
 };
 
 export type PortalEmployee = { id: string; name: string; title: string | null; hasLogin: boolean };
@@ -62,3 +64,15 @@ export type ClientNotice = { id: string; title: string; href: string; read: bool
 export type ClientMessage = { id: string; from: "client" | "staff"; name: string; body: string; at: string; file: { id: string | null; title: string } | null };
 export type MessagePage = { messages: ClientMessage[]; more: boolean };
 export type MessageCard = { unread: number; last: { name: string; body: string; at: string } | null };
+
+/** phase: 1 to 3. services: page links from the public site. */
+export type ClientPlan = { phase: number | null; nextReview: string | null; services: string[] };
+export type PlanPage = ClientPlan & {
+  phaseInfo: { n: string; name: string; tagline: string; href: string } | null;
+  past: { id: string; name: string; host: string; start: string; timezone: string }[];
+};
+export type ReviewCard = { next: string | null };
+export type ChangeRequest = { id: string; changes: Record<string, string>; note: string; status: "open" | "done" | "declined" | "canceled"; reply: string; at: string; decidedAt: string | null };
+/** requests is null until the database is ready. */
+export type ClientProfile = { name: string; values: Record<string, string>; family: string[]; requests: ChangeRequest[] | null };
+export type StaffPlan = { plan: ClientPlan; current: Record<string, string>; inRedtail: boolean; requests: ChangeRequest[] };

@@ -8,6 +8,7 @@ import { clientEventList } from "./events";
 import { pagesOff } from "./layouts";
 import { clientThread, unreadForClient } from "./messages";
 import { nextMeeting } from "./meetings";
+import { reviewCard } from "./plan";
 import { clientTasks } from "./tasks";
 import type { ArticleCard, ClientTask, DocCard, EventCard, MessageCard, TeamCard } from "./types";
 
@@ -43,6 +44,7 @@ const LOADERS: Record<string, (who: Who) => Promise<unknown>> = {
   c_team: (w) => clientTeam(w.contactId),
   c_meeting: (w) => nextMeeting(w.contactId),
   c_messages: cardMessages,
+  c_review: async (w) => ((await pagesOff()).includes("plan") ? { next: null } : reviewCard(w.contactId)),
   c_tasks: (w) => cardTasks(w.contactId),
   c_documents: (w) => cardDocs(w.contactId),
   c_events: (w) => clientEvents(w.contactId),
@@ -78,5 +80,5 @@ export async function sampleSeed(): Promise<Record<string, WidgetDataResult>> {
   ];
   const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
   const [events, articles] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => [])]);
-  return { "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_messages:{}": ok({ unread: 0, last: null }), "c_tasks:{}": ok([]), "c_documents:{}": ok([]), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
+  return { "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_messages:{}": ok({ unread: 0, last: null }), "c_review:{}": ok({ next: null }), "c_tasks:{}": ok([]), "c_documents:{}": ok([]), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
 }

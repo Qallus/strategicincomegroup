@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CATEGORIES, categoryLabel, fileSize } from "@/lib/client/files";
 import type { ClientTask, MessagePage, StaffDoc } from "@/lib/client/types";
 import { Err, msg } from "./portal-dialogs";
+import { PlanTab } from "./plan-tab";
 import { dueText } from "./tasks";
 import { Thread } from "./thread";
 import { postForm, UploadDialog } from "./upload-dialog";
@@ -85,7 +86,7 @@ export function ClientFiles({ accountId, contactId, tab }: { accountId: string; 
       {back}
       {error ? <Err>{error}</Err> : null}
       <Tabs defaultValue={tab}>
-        <TabsList><TabsTrigger value="messages">Messages</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="tasks">To-dos</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="messages">Messages</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="tasks">To-dos</TabsTrigger><TabsTrigger value="plan">Plan</TabsTrigger></TabsList>
         <TabsContent value="messages" className="mt-4">
           <Thread
             side="staff" first={null} load={loadMessages}
@@ -133,6 +134,7 @@ export function ClientFiles({ accountId, contactId, tab }: { accountId: string; 
             empty="No files yet. Share one, or ask the client for one with a to-do."
           />
         </TabsContent>
+        <TabsContent value="plan" className="mt-4"><PlanTab accountId={accountId} /></TabsContent>
         <TabsContent value="tasks" className="mt-4">
           <DataView<ClientTask>
             storageKey="client-tasks" noun={["to-do", "to-dos"]} defaultView="list" views={["list", "table", "cards", "calendar"]}

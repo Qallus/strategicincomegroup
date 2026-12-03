@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, BookOpen, CalendarCheck, CalendarDays, FileText, Home, ListChecks, LogOut, MessagesSquare, MoreHorizontal, Phone, Settings, Users, type LucideIcon } from "lucide-react";
+import { Bell, BookOpen, CalendarCheck, CalendarDays, Compass, FileText, Home, ListChecks, LogOut, MessagesSquare, MoreHorizontal, Phone, Settings, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -12,7 +12,7 @@ import { CONTACT } from "@/lib/public-site/site-data";
 import { cn } from "@/lib/utils";
 import { COUNTS_CHANGED } from "./counts";
 
-const ICONS: Record<string, LucideIcon> = { messages: MessagesSquare, appointments: CalendarCheck, documents: FileText, tasks: ListChecks, events: CalendarDays, team: Users, resources: BookOpen };
+const ICONS: Record<string, LucideIcon> = { messages: MessagesSquare, appointments: CalendarCheck, documents: FileText, tasks: ListChecks, events: CalendarDays, team: Users, plan: Compass, resources: BookOpen };
 
 /** The client portal frame: same look as the team dashboard, with a short menu. */
 export function ClientShell({ name, pagesOff, menu, base = "/client", tools, banner, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; tools?: React.ReactNode; banner?: React.ReactNode; children: React.ReactNode }) {
@@ -70,7 +70,7 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", tools, ban
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
           <span className={menu ? "lg:hidden" : ""}>{logo("h-7")}</span>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <span className="hidden text-base font-medium sm:block">{name}</span>
+            {live ? <Link href="/client/profile" className="hidden text-base font-medium hover:underline sm:block">{name}</Link> : <span className="hidden text-base font-medium sm:block">{name}</span>}
             {tools}
             {live ? <>
               <Button asChild variant="ghost" size="icon" className="relative h-10 w-10"><Link href="/client/notifications" aria-label={counts.unread ? `Notifications, ${counts.unread} new` : "Notifications"}><Bell className="h-5 w-5" />{counts.unread ? <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground" aria-hidden>{counts.unread > 99 ? "99+" : counts.unread}</span> : null}</Link></Button>

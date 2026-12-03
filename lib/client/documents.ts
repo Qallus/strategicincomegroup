@@ -100,7 +100,7 @@ export async function clientUpload(me: ClientIdentity, f: { bytes: Uint8Array; n
 }
 
 /** Tell the client's planner and CSA. With no linked login, it goes to the shared list. */
-export async function tellTeam(me: ClientIdentity, type: "client_file" | "client_task", title: string) {
+export async function tellTeam(me: ClientIdentity, type: "client_file" | "client_task" | "client_change", title: string) {
   try {
     const t = (await teamsFor([me.contactId])).get(me.contactId);
     const ids = [t?.planner?.employeeId, t?.csa?.employeeId].filter(Boolean) as string[];
@@ -108,7 +108,7 @@ export async function tellTeam(me: ClientIdentity, type: "client_file" | "client
     const c = ok(await db().from("contacts").select("first_name,last_name,email").eq("id", me.contactId).single())!;
     const to = [...new Set(people.map((p) => p.profile_id as string | null).filter(Boolean))] as string[];
     // The shared list is seen by every staff member, so it doesn't name the client.
-    for (const userId of to.length ? to : [null]) await createDashboardNotification({ type, title: userId ? `${fullName(c)} ${title}` : type === "client_file" ? "A client sent a file" : "A client finished a to-do", message: "Open their files and to-dos in Client Portal.", userId, category: "clients", metadata: { href: `/dashboard/client-portal/${me.accountId}/files` } });
+    for (const userId of to.length ? to : [null]) await createDashboardNotification({ type, title: userId ? `${fullName(c)} ${title}` : type === "client_file" ? "A client sent a file" : type === "client_task" ? "A client finished a to-do" : "A client asked to change their details", message: "Open it in Client Portal.", userId, category: "clients", metadata: { href: `/dashboard/client-portal/${me.accountId}/files${type === "client_change" ? "?tab=plan" : type === "client_task" ? "?tab=tasks" : ""}` } });
   } catch (e) {
     console.error("[client files] notify", e);
   }

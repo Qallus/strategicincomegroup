@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BellRing, KeyRound, Mail, ShieldCheck } from "lucide-react";
+import { BellRing, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -67,8 +68,9 @@ export function ClientSettings({ emailOn }: { emailOn: boolean }) {
         <p role="status" className="text-muted-foreground">{saved}</p>
       </section>
       <section className="space-y-3">
-        <h2 className="font-serif text-2xl">Sign-in</h2>
+        <h2 className="font-serif text-2xl">Profile and sign-in</h2>
         <div className="sig-dash-card divide-y text-lg">
+          <div className={`${row} flex-wrap`}><span className="flex gap-3 font-medium"><UserRound className="mt-1 h-5 w-5 shrink-0 text-gold" aria-hidden /><span>Profile<span className="block text-base font-normal text-muted-foreground">Your phone, email and address.</span></span></span><Button asChild variant="outline" className="h-12 text-base"><Link href="/client/profile">Open profile</Link></Button></div>
           <div className={`${row} flex-wrap`}><span className="flex gap-3 font-medium"><KeyRound className="mt-1 h-5 w-5 shrink-0 text-gold" aria-hidden /><span>Password<span className="block text-base font-normal text-muted-foreground">We&rsquo;ll email you a link to change it.</span></span></span><Button asChild variant="outline" className="h-12 text-base"><a href="/forgot-password">Change password</a></Button></div>
           <div className={row}><span className="flex gap-3 font-medium"><ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-gold" aria-hidden /><span>Two-step login is on<span className="block text-base font-normal text-muted-foreground">New phone? Call <a className="font-semibold hover:underline" href={CONTACT.phoneHref}>{CONTACT.phone}</a> and we&rsquo;ll help.</span></span></span></div>
         </div>
