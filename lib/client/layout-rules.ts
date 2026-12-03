@@ -18,7 +18,8 @@ export function fallbackLayout(): DashboardLayout {
     version: 1, mode: "standard", view: "grid",
     rows: [
       row("c_start", "Start here", ["c_planner", "c_meeting", "c_actions"]),
-      row("c_next", "Events and articles", ["c_events", "c_articles", "c_contact"]),
+      row("c_todo", "Your documents and to-dos", ["c_tasks", "c_documents"]),
+    row("c_next", "Events and articles", ["c_events", "c_articles", "c_contact"]),
       row("c_plan", "Our approach", ["c_phases"]),
     ],
   };

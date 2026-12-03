@@ -50,3 +50,8 @@ export type ClientEvent = {
 };
 /** Meetings and sign-ups that may belong to a client, for staff to confirm. */
 export type PossibleMatch = { kind: "meeting" | "event"; id: string; title: string; start: string; name: string; email: string | null; linked: boolean };
+
+export type ClientDoc = { id: string; title: string; fileName: string; category: string; size: number; at: string; from: string; isNew: boolean };
+export type StaffDoc = { id: string; title: string; fileName: string; category: string; size: number; at: string; source: "staff" | "client" | "cloud"; scanned: boolean; sharedWith: string[]; opened: boolean };
+export type DocCard = { id: string; title: string; category: string; at: string; isNew: boolean };
+export type ClientTask = { id: string; title: string; details: string | null; due: string | null; wantsFile: boolean; status: "open" | "done" | "canceled"; doneAt: string | null };

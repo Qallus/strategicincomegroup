@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Eye, LayoutGrid, Mail, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
+import { Ban, Eye, FolderLock, LayoutGrid, Mail, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataView, type DataAction, type DataColumn } from "@/components/dashboard/collection";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
@@ -65,6 +65,7 @@ export function ClientPortalManager() {
   ];
 
   const pageActions: DataAction<PortalClient>[] = [
+    { label: "Documents and to-dos", icon: FolderLock, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/files`); } },
     { label: "Edit their page", icon: LayoutGrid, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/layout-editor`); } },
   ];
   if (canInvite) pageActions.push({ label: "Preview as client", icon: Eye, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/preview`); } });

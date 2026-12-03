@@ -1,0 +1,22 @@
+import { notFound } from "next/navigation";
+import { SectionHeader } from "@/components/dashboard/section-header";
+import { ClientFiles } from "@/components/client/client-files";
+import { loadAccount, needVisible } from "@/lib/client/admin";
+import { clientName } from "@/lib/client/data";
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requirePagePermission } from "@/lib/rbac/guard";
+
+export default async function ClientFilesPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const me = await requirePagePermission(PERMISSIONS.MANAGE_PARTICIPANTS, "/dashboard/client-portal");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const account = await loadAccount(id).catch(() => null);
+  if (!account || !(await needVisible(me, account.contact_id).then(() => true, () => false))) notFound();
+  const name = await clientName(account.contact_id);
+  return (
+    <div className="space-y-6">
+      <SectionHeader title={name || "Client"} description="Share files with this client and ask for what you need." />
+      <ClientFiles accountId={id} contactId={account.contact_id} />
+    </div>
+  );
+}

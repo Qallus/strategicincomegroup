@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { BookOpen, CalendarCheck, CalendarDays, Home, LogOut, MoreHorizontal, Phone, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarDays, FileText, Home, ListChecks, LogOut, MoreHorizontal, Phone, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -11,7 +11,7 @@ import { CLIENT_PAGES } from "@/lib/client/widgets";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<string, LucideIcon> = { appointments: CalendarCheck, events: CalendarDays, team: Users, resources: BookOpen };
+const ICONS: Record<string, LucideIcon> = { appointments: CalendarCheck, documents: FileText, tasks: ListChecks, events: CalendarDays, team: Users, resources: BookOpen };
 
 /** The client portal frame: same look as the team dashboard, with a short menu. */
 export function ClientShell({ name, pagesOff, menu, children }: { name: string; pagesOff: string[]; menu: boolean; children: React.ReactNode }) {

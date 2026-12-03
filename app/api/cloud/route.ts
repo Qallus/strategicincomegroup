@@ -2,8 +2,10 @@ import { errorMessage } from "@/lib/errors";
 import { NextResponse } from "next/server";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import { connectionStatus, disconnect, GraphError } from "@/lib/microsoft/graph";
+import { staffUpload } from "@/lib/client/documents";
+import { MAX_FILE } from "@/lib/client/files";
 import {
-  applyClientLinks, clientFolder, createClientFolder, createFolder, deleteItem, linkClientFolder, linkedContactsFor,
+  applyClientLinks, clientFolder, createClientFolder, createFolder, deleteItem, downloadUrl, linkClientFolder, linkedContactsFor,
   listChildren, listDrives, moveItem, previewUrl, renameItem, searchDrive, shareLink, suggestClientLinks,
   unlinkClientFolder, uploadSession,
 } from "@/lib/cloud/server";
@@ -97,6 +99,14 @@ export async function POST(request: Request) {
         return NextResponse.json({ url: await previewUrl(me, drive(), item()) });
       case "share":
         return NextResponse.json({ url: await shareLink(me, drive(), item(), body.type === "edit" ? "edit" : "view") });
+      case "share_client": {
+        // A copy goes into that client's private vault. staffUpload checks this person may see the client.
+        const res = await fetch(await downloadUrl(me, drive(), item()));
+        if (!res.ok) throw new GraphError("Couldn't read that file.", 502);
+        if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE) throw new GraphError("That file is over 25 MB.", 400);
+        await staffUpload(s.actor, need(body.account, "client"), { bytes: new Uint8Array(await res.arrayBuffer()), name: need(body.name, "name"), title: "", category: need(body.category, "category"), source: "cloud" });
+        return NextResponse.json({ ok: true });
+      }
       case "link":
         return NextResponse.json({ item: await linkClientFolder(me, need(body.contact, "contact"), drive(), item()) });
       case "unlink":

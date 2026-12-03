@@ -11,6 +11,12 @@ export async function clientFirstName(contactId: string) {
   return (data?.first_name as string | null) ?? "";
 }
 
+export async function clientName(contactId: string) {
+  const { data, error } = await createSupabaseAdminClient().from("contacts").select("first_name,last_name,email").eq("id", contactId).maybeSingle();
+  if (error) throw error;
+  return data ? [data.first_name, data.last_name].filter(Boolean).join(" ") || data.email || "" : "";
+}
+
 export async function clientTeam(contactId: string): Promise<TeamCard[]> {
   const t = (await teamsFor([contactId])).get(contactId);
   const picks = [{ role: "planner" as const, id: t?.planner?.employeeId }, { role: "csa" as const, id: t?.csa?.employeeId }].filter((p) => p.id);

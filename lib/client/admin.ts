@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { ROLES } from "@/lib/rbac/roles";
 import { logClientEvent } from "./access";
+import { endFamilyShares } from "./documents";
 import { pagesOff } from "./layouts";
 import type { AuditRow, PortalClient, PortalData, TeamChoice, TeamRole } from "./types";
 
@@ -214,6 +215,9 @@ export async function removeFamily(actor: Actor, accountId: string, contactId: s
   const a = await loadAccount(accountId);
   const me = ok(await db().from("client_household_members").select("household_id").eq("contact_id", a.contact_id).maybeSingle());
   if (!me) return;
+  // Files shared between them stop being shared first, so a failure part-way never leaves access behind.
+  const others = ok(await db().from("client_household_members").select("contact_id").eq("household_id", me.household_id).neq("contact_id", contactId)) ?? [];
+  if (ok(await db().from("client_household_members").select("contact_id").eq("household_id", me.household_id).eq("contact_id", contactId).maybeSingle())) await endFamilyShares(contactId, others.map((o) => o.contact_id as string));
   ok(await db().from("client_household_members").delete().eq("contact_id", contactId).eq("household_id", me.household_id));
   const left = ok(await db().from("client_household_members").select("contact_id").eq("household_id", me.household_id)) ?? [];
   if (left.length < 2) ok(await db().from("client_households").delete().eq("id", me.household_id));

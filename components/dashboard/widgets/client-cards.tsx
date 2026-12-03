@@ -4,7 +4,8 @@ import Link from "next/link";
 import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { makeRequest } from "@/lib/dashboard/requests";
-import type { ArticleCard, EventCard, MeetingCard, TeamCard } from "@/lib/client/types";
+import { categoryLabel } from "@/lib/client/files";
+import type { ArticleCard, ClientTask, DocCard, EventCard, MeetingCard, TeamCard } from "@/lib/client/types";
 import { CONTACT, OFFICES, PHASES } from "@/lib/public-site/site-data";
 import { useWidgetData } from "../use-widget-data";
 import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton, type WidgetProps } from "./shell";
@@ -85,6 +86,33 @@ function Meeting({ def }: WidgetProps) {
   );
 }
 
+function Tasks({ def }: WidgetProps) {
+  const d = useCard<ClientTask[]>(def.dataKey);
+  const when = (due: string) => new Date(`${due}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return (
+    <WidgetShell icon={def.icon} title={def.title} href="/client/tasks" hrefLabel="All">
+      <Body d={d}>{(list) => list.length ? (
+        <ul className="divide-y">{list.map((t) => (
+          <li key={t.id}><Link href="/client/tasks" className="block py-3 hover:underline"><span className="block text-base font-medium">{t.title}</span>{t.due ? <span className="text-sm text-muted-foreground">Due {when(t.due)}</span> : null}</Link></li>
+        ))}</ul>
+      ) : <WidgetEmpty icon={def.icon}><span className="text-base">You&rsquo;re all caught up.</span></WidgetEmpty>}</Body>
+    </WidgetShell>
+  );
+}
+
+function Documents({ def }: WidgetProps) {
+  const d = useCard<DocCard[]>(def.dataKey);
+  return (
+    <WidgetShell icon={def.icon} title={def.title} href="/client/documents" hrefLabel="All">
+      <Body d={d}>{(list) => list.length ? (
+        <ul className="divide-y">{list.map((f) => (
+          <li key={f.id}><Link href="/client/documents" className="block py-3 hover:underline"><span className="block break-words text-base font-medium">{f.title}{f.isNew ? <span className="ml-2 inline-block rounded-full bg-brand-gold/20 px-2 py-0.5 text-xs font-semibold">New</span> : null}</span><span className="text-sm text-muted-foreground">{categoryLabel(f.category)}</span></Link></li>
+        ))}</ul>
+      ) : <WidgetEmpty icon={def.icon}><span className="text-base">No files yet.</span></WidgetEmpty>}</Body>
+    </WidgetShell>
+  );
+}
+
 function Events({ def }: WidgetProps) {
   const d = useCard<EventCard[]>(def.dataKey);
   return (
@@ -160,6 +188,8 @@ export default function ClientCard(p: WidgetProps) {
     case "c_planner": return <Team {...p} plannerOnly />;
     case "c_team": return <Team {...p} />;
     case "c_meeting": return <Meeting {...p} />;
+    case "c_tasks": return <Tasks {...p} />;
+    case "c_documents": return <Documents {...p} />;
     case "c_actions": return <Actions {...p} />;
     case "c_events": return <Events {...p} />;
     case "c_articles": return <Articles {...p} />;

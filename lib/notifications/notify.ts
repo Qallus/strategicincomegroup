@@ -18,6 +18,8 @@ export type NotificationType =
   | "booking_cancelled"
   | "event_registered"
   | "event_cancelled"
+  | "client_file"
+  | "client_task"
   | "system_alert";
 
 /** Alert severity. Leave unset for an ordinary notification (not shown in the Alerts feed). */

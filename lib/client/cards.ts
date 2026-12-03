@@ -3,9 +3,12 @@ import { widgetRequest } from "@/lib/dashboard/requests";
 import type { DashboardLayout, WidgetDataRequest, WidgetDataResult } from "@/lib/dashboard/types";
 import { getAllPosts } from "@/lib/public-site/posts";
 import { clientTeam } from "./data";
+import { clientDocs } from "./documents";
 import { clientEventList } from "./events";
+import { pagesOff } from "./layouts";
 import { nextMeeting } from "./meetings";
-import type { ArticleCard, EventCard, TeamCard } from "./types";
+import { clientTasks } from "./tasks";
+import type { ArticleCard, ClientTask, DocCard, EventCard, TeamCard } from "./types";
 
 /** Whose cards. Always from the login (or, for a staff preview, a checked account), never from the request. */
 type Who = { contactId: string };
@@ -18,9 +21,21 @@ export async function clientArticles(limit = 4): Promise<ArticleCard[]> {
   return (await getAllPosts()).slice(0, limit).map((p) => ({ title: p.title, href: `/resources/${p.slug}`, date: p.date, minutes: p.readingMinutes, image: p.image, excerpt: p.excerpt }));
 }
 
+/** A page that's turned off shows nothing on its card either. */
+async function cardDocs(contactId: string): Promise<DocCard[]> {
+  if ((await pagesOff()).includes("documents")) return [];
+  return ((await clientDocs(contactId)) ?? []).filter((d) => d.from !== "You").slice(0, 4).map((d) => ({ id: d.id, title: d.title, category: d.category, at: d.at, isNew: d.isNew }));
+}
+async function cardTasks(contactId: string): Promise<ClientTask[]> {
+  if ((await pagesOff()).includes("tasks")) return [];
+  return ((await clientTasks(contactId)) ?? []).filter((t) => t.status === "open").slice(0, 4);
+}
+
 const LOADERS: Record<string, (who: Who) => Promise<unknown>> = {
   c_team: (w) => clientTeam(w.contactId),
   c_meeting: (w) => nextMeeting(w.contactId),
+  c_tasks: (w) => cardTasks(w.contactId),
+  c_documents: (w) => cardDocs(w.contactId),
   c_events: (w) => clientEvents(w.contactId),
   c_articles: () => clientArticles(),
 };
@@ -54,5 +69,5 @@ export async function sampleSeed(): Promise<Record<string, WidgetDataResult>> {
   ];
   const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
   const [events, articles] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => [])]);
-  return { "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
+  return { "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_tasks:{}": ok([]), "c_documents:{}": ok([]), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
 }

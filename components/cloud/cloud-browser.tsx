@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight, ChevronRight, Cloud, Copy, Download, ExternalLink, FolderInput, FolderPlus, HardDrive, Link2, Loader2,
-  LogOut, Pencil, RefreshCw, Trash2, UploadCloud, Users, Wand2, X,
+  LogOut, Pencil, RefreshCw, Send, Trash2, UploadCloud, Users, Wand2, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DataView, type DataColumn } from "@/components/dashboard/collection";
+import { ShareClientDialog } from "./share-client-dialog";
 import { FolderPicker } from "./folder-picker";
 import { CloudApiError, KindIcon, downloadHref, fmtWhen, uploadFile, useCloudApi } from "./cloud-api";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,7 @@ export function CloudBrowser() {
   const [renaming, setRenaming] = useState<CloudItem | null>(null);
   const [moving, setMoving] = useState<CloudItem[]>([]);
   const [deleting, setDeleting] = useState<CloudItem[]>([]);
+  const [clientShare, setClientShare] = useState<CloudItem | null>(null);
   const [newFolder, setNewFolder] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -376,6 +378,7 @@ export function CloudBrowser() {
           { label: "Open", icon: ArrowUpRight, single: true, run: (sel) => open(sel[0]) },
           { label: "Download", icon: Download, run: (sel) => downloadMany(sel) },
           { label: "Copy link", icon: Link2, single: true, run: (sel) => copyShareLink(sel[0]) },
+          { label: "Share with client", icon: Send, single: true, show: (sel) => Boolean(sel[0] && !sel[0].isFolder), run: (sel) => { setClientShare(sel[0]); } },
           { label: "Open in SharePoint", icon: ExternalLink, single: true, show: (sel) => Boolean(sel[0]?.webUrl), run: (sel) => { window.open(sel[0].webUrl!, "_blank", "noopener"); } },
           { label: "Rename", icon: Pencil, single: true, run: (sel) => setRenaming(sel[0]) },
           { label: "Move", icon: FolderInput, run: (sel) => setMoving(sel) },
@@ -468,6 +471,8 @@ export function CloudBrowser() {
           await load();
         }}
       />
+
+      {clientShare ? <ShareClientDialog item={clientShare} driveId={clientShare.driveId} onClose={() => setClientShare(null)} onDone={(text) => { setClientShare(null); setBanner({ text }); }} /> : null}
 
       <ConfirmDelete
         items={deleting}

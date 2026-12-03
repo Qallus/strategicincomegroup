@@ -29,6 +29,8 @@ const ACTIONS: Record<string, string> = {
   previewed: "Page previewed by staff", layout_made: "Page made for this client", layout_reset: "Page set back to SIG's default", layout_client_cleared: "Client's own page changes removed",
   two_step_reset: "Two-step login reset", team_changed: "Team changed", family_linked: "Family member linked", family_unlinked: "Family member removed",
   meeting_booked: "Booked a meeting", meeting_moved: "Moved a meeting", meeting_canceled: "Canceled a meeting", event_joined: "Signed up for an event", event_left: "Canceled an event sign-up",
+  document_shared: "File shared", document_hidden: "File hidden", document_opened: "File opened", document_uploaded: "Sent SIG a file", document_to_cloud: "File saved to SharePoint",
+  task_added: "To-do added", task_done: "To-do finished", task_reopened: "To-do reopened", task_canceled: "To-do canceled",
   record_linked: "Website meeting or sign-up linked", record_unlinked: "Meeting or sign-up unlinked",
 };
 
