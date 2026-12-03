@@ -11,10 +11,11 @@ import { CLIENT_PAGES } from "@/lib/client/widgets";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { cn } from "@/lib/utils";
 import { COUNTS_CHANGED } from "./counts";
+import { ClientPhoto } from "./photo";
 import { PAGE_ICONS } from "./features";
 
 /** The client portal frame: same look as the team dashboard, with a short menu. */
-export function ClientShell({ name, pagesOff, menu, base = "/client", tools, banner, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; tools?: React.ReactNode; banner?: React.ReactNode; children: React.ReactNode }) {
+export function ClientShell({ name, pagesOff, menu, base = "/client", photo = null, tools, banner, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; photo?: string | null; tools?: React.ReactNode; banner?: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
   const items = [{ href: base, label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, icon: PAGE_ICONS[p.id] }))];
   const [more, setMore] = useState(false);
@@ -69,7 +70,7 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", tools, ban
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
           <span className={menu ? "lg:hidden" : ""}>{logo("h-7")}</span>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            {live ? <Link href="/client/profile" className="hidden text-base font-medium hover:underline sm:block">{name}</Link> : <span className="hidden text-base font-medium sm:block">{name}</span>}
+            {menu ? <Link href={`${base}/profile`} aria-label="Your profile" className="flex min-h-10 items-center gap-2 text-base font-medium hover:underline"><ClientPhoto src={photo} name={name} className="h-9 w-9 text-sm" /><span className="hidden sm:block">{name}</span></Link> : <span className="hidden text-base font-medium sm:block">{name}</span>}
             {tools}
             {live ? <>
               <Button asChild variant="ghost" size="icon" className="relative h-10 w-10"><Link href="/client/notifications" aria-label={counts.unread ? `Notifications, ${counts.unread} new` : "Notifications"}><Bell className="h-5 w-5" />{counts.unread ? <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground" aria-hidden>{counts.unread > 99 ? "99+" : counts.unread}</span> : null}</Link></Button>

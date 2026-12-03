@@ -16,15 +16,16 @@ const ABOUT: Record<PageId, string> = {
   resources: "Articles, services and forms.",
 };
 
-/** Every page a client can open. Account pages are left out of the sample preview. */
+/** Every page a client can open. Notifications and Settings are left out of the sample preview. */
 export function clientFeatures(base: string, off: string[]): Feature[] {
   const pages: Feature[] = CLIENT_PAGES.filter((p) => !off.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, description: ABOUT[p.id], icon: PAGE_ICONS[p.id], group: "Your pages" }));
   const list: Feature[] = [{ href: base, label: "Overview", description: "Your home page.", icon: Home, group: "Your pages" }, ...pages];
-  if (base !== "/client") return list;
+  const profile: Feature = { href: `${base}/profile`, label: "Profile", description: "Your photo, phone, email and address.", icon: UserRound, group: "Your account" };
+  if (base !== "/client") return [...list, profile];
   return [
     ...list,
+    profile,
     { href: "/client/notifications", label: "Notifications", description: "Everything new for you.", icon: Bell, group: "Your account" },
-    { href: "/client/profile", label: "Profile", description: "Your phone, email and address.", icon: UserRound, group: "Your account" },
     { href: "/client/settings", label: "Settings", description: "Alerts, password and two-step login.", icon: Settings, group: "Your account" },
   ];
 }

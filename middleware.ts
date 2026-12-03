@@ -163,6 +163,9 @@ export const config = {
     // middleware over them would do exactly that. That route is protected at the
     // ingress instead, where blocking external traffic costs nothing because
     // loopback delivery never traverses it.
-    "/((?!_next/static|_next/image|favicon.ico|favicon.svg|\\.well-known/workflow|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // The three client upload routes are excluded too: Next can lose the start of a body that
+    // passes through Node middleware, which broke larger files. Each one checks the login,
+    // two-step login and account itself (requireClient) and refuses staff.
+    "/((?!api/client/(?:documents|messages|photo)$|_next/static|_next/image|favicon.ico|favicon.svg|\\.well-known/workflow|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

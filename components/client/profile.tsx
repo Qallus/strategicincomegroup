@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CHANGE_FIELDS } from "@/lib/client/profile-fields";
 import type { ChangeRequest, ClientProfile } from "@/lib/client/types";
 import { CONTACT } from "@/lib/public-site/site-data";
+import { PhotoSection } from "./photo";
 import { clientPost } from "./questions";
 
 const API = "/api/client/profile";
@@ -41,9 +42,10 @@ export function ClientProfileView({ profile }: { profile: ClientProfile }) {
   };
   return (
     <div className="space-y-8">
-      <div><h1 className="font-serif text-4xl">Profile</h1><p className="mt-2 text-lg text-muted-foreground">How SIG reaches you.</p></div>
+      <div><h1 className="font-serif text-4xl">Profile</h1><p className="mt-2 text-lg text-muted-foreground">Your photo, and how SIG reaches you.</p></div>
       {error ? <p role="alert" className="text-destructive">{error}</p> : null}
       {done ? <p role="status" className="flex items-center gap-3 rounded-xl border border-brand-sage/40 bg-brand-sage/10 p-4 text-base"><CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> {done}</p> : null}
+      <PhotoSection name={profile.name} photo={profile.photo} />
       <section className="sig-dash-card">
         <dl className="divide-y">
           {[["Name", profile.name], ...CHANGE_FIELDS.map((f) => [f.label, profile.values[f.key]])].filter(([l, v]) => v || l !== "Apartment or unit").map(([l, v]) => (

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
+import { ClientPhoto, staffPhotoSrc } from "@/components/client/photo";
+import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,6 +34,7 @@ const ACTIONS: Record<string, string> = {
   document_shared: "File shared", document_hidden: "File hidden", document_opened: "File opened", document_uploaded: "Sent SIG a file", document_to_cloud: "File saved to SharePoint",
   task_added: "To-do added", task_done: "To-do finished", task_reopened: "To-do reopened", task_canceled: "To-do canceled",
   message_sent: "Message sent", messages_opened: "Messages read by staff",
+  photo_changed: "Changed their photo", photo_removed: "Photo removed",
   plan_changed: "My Plan updated", change_requested: "Asked to change details", change_canceled: "Canceled a change request", change_done: "Details changed", change_declined: "Change request turned down",
   record_linked: "Website meeting or sign-up linked", record_unlinked: "Meeting or sign-up unlinked",
 };
@@ -142,9 +145,10 @@ function PersonSelect({ value, employees, empty, disabled, label, onChange }: {
   );
 }
 
-export function ClientDialog({ client, employees, canEdit, onClose, get, post }: {
-  client: PortalClient | null; employees: PortalEmployee[]; canEdit: boolean; onClose: () => void; get: Get; post: Post;
+export function ClientDialog({ client, employees, canEdit, onClose, get, post, reload }: {
+  reload: () => Promise<void>; client: PortalClient | null; employees: PortalEmployee[]; canEdit: boolean; onClose: () => void; get: Get; post: Post;
 }) {
+  const token = useDashboardActionToken();
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
   const [matches, setMatches] = useState<PossibleMatch[]>([]);
   const [adding, setAdding] = useState(false);
@@ -169,6 +173,16 @@ export function ClientDialog({ client, employees, canEdit, onClose, get, post }:
       setBusy(false);
     }
   };
+  const removePhoto = async () => {
+    setBusy(true);
+    setError("");
+    const r = await fetch(`/api/admin/client-portal/photo?id=${id}`, { method: "DELETE", headers: { "x-sig-action-token": token } }).catch(() => null);
+    if (r?.ok) {
+      await reload();
+      loadAudit();
+    } else setError("That didn't work.");
+    setBusy(false);
+  };
   if (!client) return null;
   const team = (role: TeamRole, label: string) => {
     const t = client[role];
@@ -189,10 +203,14 @@ export function ClientDialog({ client, employees, canEdit, onClose, get, post }:
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] w-[calc(100%-1.5rem)] max-w-xl overflow-y-auto">
-        <DialogHeader className="text-left">
-          <DialogTitle>{client.name}</DialogTitle>
-          <DialogDescription>{client.email ?? "No email"} · {statusText(client)}</DialogDescription>
-        </DialogHeader>
+        <div className="flex flex-wrap items-center gap-4">
+          <ClientPhoto src={staffPhotoSrc(client.id, client.photo)} name={client.name} className="h-16 w-16 text-xl" />
+          <DialogHeader className="min-w-0 flex-1 text-left">
+            <DialogTitle>{client.name}</DialogTitle>
+            <DialogDescription className="break-words">{client.email ?? "No email"} · {statusText(client)}</DialogDescription>
+          </DialogHeader>
+          {client.photo ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void removePhoto()}>Remove photo</Button> : null}
+        </div>
         {error ? <Err>{error}</Err> : null}
         <div className="grid gap-4 sm:grid-cols-2">{team("planner", "Planner (CFP)")}{team("csa", "CSA")}</div>
 

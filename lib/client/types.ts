@@ -22,6 +22,8 @@ export type PortalClient = {
   waitingSince: string | null;
   /** They asked SIG to change their details. */
   wantsChange: boolean;
+  /** Their photo's version, if they added one. */
+  photo: string | null;
 };
 
 export type PortalEmployee = { id: string; name: string; title: string | null; hasLogin: boolean };
@@ -74,5 +76,5 @@ export type PlanPage = ClientPlan & {
 export type ReviewCard = { next: string | null };
 export type ChangeRequest = { id: string; changes: Record<string, string>; note: string; status: "open" | "done" | "declined" | "canceled"; reply: string; at: string; decidedAt: string | null };
 /** requests is null until the database is ready. */
-export type ClientProfile = { name: string; values: Record<string, string>; family: string[]; requests: ChangeRequest[] | null };
+export type ClientProfile = { name: string; values: Record<string, string>; family: string[]; requests: ChangeRequest[] | null; photo: { ready: boolean; src: string | null } };
 export type StaffPlan = { plan: ClientPlan; current: Record<string, string>; inRedtail: boolean; requests: ChangeRequest[] };

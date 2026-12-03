@@ -5,6 +5,7 @@ import { ROLES } from "@/lib/rbac/roles";
 import { logClientEvent } from "./access";
 import { endFamilyShares } from "./documents";
 import { waitingSince } from "./messages";
+import { photoVersions } from "./photos";
 import { openRequests } from "./plan";
 import { pagesOff } from "./layouts";
 import type { AuditRow, PortalClient, PortalData, TeamChoice, TeamRole } from "./types";
@@ -83,7 +84,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
   const mine = accounts.filter((a) => seen.has(a.contact_id));
   const ids = mine.map((a) => a.contact_id as string);
 
-  const [contacts, invites, teams, members, employees, aliases, settings, off, waiting, asking] = await Promise.all([
+  const [contacts, invites, teams, members, employees, aliases, settings, off, waiting, asking, photos] = await Promise.all([
     ids.length ? db().from("contacts").select("id,first_name,last_name,email").in("id", ids).then(ok) : [],
     mine.length ? db().from("client_invitations").select("account_id,expires_at,revoked_at,sent_at,send_error,created_at").in("account_id", mine.map((a) => a.id)).order("created_at", { ascending: false }).then(ok) : [],
     teamsFor(ids),
@@ -94,6 +95,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
     pagesOff(),
     waitingSince(ids),
     openRequests(ids),
+    photoVersions(ids),
   ]);
   type Member = { contact_id: string; household_id: string; relationship: string | null; client_households: { name: string } | null; contacts: { first_name: string | null; last_name: string | null; email: string | null } | null };
   const people = (members ?? []) as unknown as Member[];
@@ -106,7 +108,7 @@ export async function portalData(actor: Actor): Promise<PortalData> {
       id: a.id, contactId: a.contact_id, name: c ? fullName(c) : "Unknown contact", email: c?.email ?? null,
       status: a.status, isTest: a.is_test,
       invite: a.status !== "invited" || !inv ? null : inv.revoked_at ? "revoked" : inv.send_error ? "failed" : new Date(inv.expires_at).getTime() < Date.now() ? "expired" : "sent",
-      inviteSentAt: inv?.sent_at ?? null, termsAcceptedAt: a.terms_accepted_at, lastSeenAt: a.last_seen_at, waitingSince: waiting.get(a.contact_id) ?? null, wantsChange: asking.has(a.contact_id), createdAt: a.created_at,
+      inviteSentAt: inv?.sent_at ?? null, termsAcceptedAt: a.terms_accepted_at, lastSeenAt: a.last_seen_at, waitingSince: waiting.get(a.contact_id) ?? null, wantsChange: asking.has(a.contact_id), photo: photos?.get(a.contact_id) ?? null, createdAt: a.created_at,
       planner: teams.get(a.contact_id)?.planner ?? null, csa: teams.get(a.contact_id)?.csa ?? null,
       household: m
         ? { id: m.household_id, name: m.client_households?.name ?? "Household",

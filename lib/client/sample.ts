@@ -2,7 +2,7 @@ import "server-only";
 import type { WidgetDataResult } from "@/lib/dashboard/types";
 import { PHASES, SOLUTIONS } from "@/lib/public-site/site-data";
 import { clientArticles, clientEvents, weatherSeed } from "./cards";
-import type { ClientDoc, ClientMessage, ClientTask, MeetingCard, PlanPage, TeamCard } from "./types";
+import type { ClientDoc, ClientMessage, ClientProfile, ClientTask, MeetingCard, PlanPage, TeamCard } from "./types";
 
 // Made-up client for "View as Client". Nothing here reads a client's record;
 // events and articles are the same ones on the public site.
@@ -31,6 +31,10 @@ export const sampleTasks = (): ClientTask[] => [
   { id: "2", title: "Check your beneficiaries", details: null, due: date(20), wantsFile: false, status: "open", doneAt: null },
   { id: "3", title: "Confirm your address", details: null, due: null, wantsFile: false, status: "done", doneAt: days(-5).toISOString() },
 ];
+
+export const sampleProfile = (): ClientProfile => ({
+  name: `${SAMPLE_NAME} Sample`, values: { phone: "(480) 555-0100", email: "pat@example.com", address_line_1: "100 Example St", city: "Chandler", state: "AZ", zip_code: "85224" }, family: ["Lee Sample"], requests: [], photo: { ready: true, src: null },
+});
 
 export const samplePlan = (): PlanPage => ({
   phase: 2, nextReview: date(45), services: SOLUTIONS.slice(0, 3).map((s) => s.href), phaseInfo: PHASES[1],

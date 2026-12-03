@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataView, type DataAction, type DataColumn } from "@/components/dashboard/collection";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
 import { Advisors, ClientDialog, Err, InviteDialog, PortalPages, PortalSettings, ResetDialog, msg, statusText, type Post } from "@/components/client/portal-dialogs";
+import { ClientPhoto, staffPhotoSrc } from "@/components/client/photo";
 import { RedtailCheck } from "@/components/client/redtail-check";
 import type { PortalClient, PortalData } from "@/lib/client/types";
 
@@ -56,7 +57,7 @@ export function ClientPortalManager() {
     return done;
   };
   const columns: DataColumn<PortalClient>[] = [
-    { id: "name", label: "Client", required: true, width: 220, sort: (c) => c.name.toLowerCase(), exportValue: (c) => c.name, cell: (c) => <span className="font-medium">{c.name}</span> },
+    { id: "name", label: "Client", required: true, width: 220, sort: (c) => c.name.toLowerCase(), exportValue: (c) => c.name, cell: (c) => <span className="flex min-w-0 items-center gap-2 font-medium"><ClientPhoto src={staffPhotoSrc(c.id, c.photo)} name={c.name} className="h-7 w-7 text-xs" /><span className="truncate">{c.name}</span></span> },
     { id: "status", label: "Status", width: 140, sort: statusText, exportValue: statusText, cell: (c) => <Status c={c} /> },
     { id: "email", label: "Email", width: 230, sort: (c) => c.email, cell: (c) => c.email ?? "—" },
     { id: "planner", label: "Planner", width: 160, sort: (c) => c.planner?.name, exportValue: (c) => c.planner?.name ?? "", cell: (c) => c.planner?.name ?? "—" },
@@ -100,6 +101,7 @@ export function ClientPortalManager() {
             views={["list", "table", "cards"]}
             items={clients}
             getId={(c) => c.id}
+            media={(c) => <ClientPhoto src={staffPhotoSrc(c.id, c.photo)} name={c.name} className="h-9 w-9 text-sm" />}
             title={(c) => c.name}
             subtitle={(c) => [c.email, c.planner?.name].filter(Boolean).join(" · ")}
             badge={(c) => <Status c={c} />}
@@ -142,7 +144,7 @@ export function ClientPortalManager() {
       </Tabs>
 
       <InviteDialog open={inviting} portalOn={data.settings.enabled} onClose={() => setInviting(false)} get={get} post={post} />
-      <ClientDialog key={openId ?? "none"} client={clients.find((c) => c.id === openId) ?? null} employees={data.employees} canEdit={canInvite} onClose={() => setOpenId(null)} get={get} post={post} />
+      <ClientDialog key={openId ?? "none"} client={clients.find((c) => c.id === openId) ?? null} employees={data.employees} canEdit={canInvite} onClose={() => setOpenId(null)} get={get} post={post} reload={load} />
       <ResetDialog key={resetting?.id ?? "reset"} client={resetting} onClose={() => setResetting(null)} post={post} />
     </div>
   );

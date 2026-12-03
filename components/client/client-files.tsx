@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CATEGORIES, categoryLabel, fileSize } from "@/lib/client/files";
 import type { ClientTask, MessagePage, StaffDoc } from "@/lib/client/types";
 import { Err, msg } from "./portal-dialogs";
+import { ClientPhoto, staffPhotoSrc } from "./photo";
 import { PlanTab } from "./plan-tab";
 import { dueText } from "./tasks";
 import { Thread } from "./thread";
@@ -27,7 +28,7 @@ type Data = { docs: StaffDoc[]; people: { contactId: string; name: string }[]; t
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const SOURCE = { staff: "SIG upload", cloud: "From Cloud", client: "Client sent" };
 
-export function ClientFiles({ accountId, contactId, tab }: { accountId: string; contactId: string; tab: string }) {
+export function ClientFiles({ accountId, contactId, tab, photo }: { accountId: string; contactId: string; tab: string; photo: string | null }) {
   const token = useDashboardActionToken();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -90,6 +91,7 @@ export function ClientFiles({ accountId, contactId, tab }: { accountId: string; 
         <TabsContent value="messages" className="mt-4">
           <Thread
             side="staff" first={null} load={loadMessages}
+            photo={(n) => <ClientPhoto src={staffPhotoSrc(accountId, photo)} name={n} className="h-8 w-8 text-xs" />}
             send={(body, file) => postForm("/api/admin/client-portal/messages", { id: accountId, body, ...(file ? { file } : {}) }, { "x-sig-action-token": token })}
             openFile={(id) => void openId(id)}
             empty="No messages yet."

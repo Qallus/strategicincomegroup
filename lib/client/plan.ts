@@ -3,6 +3,7 @@ import { PHASES, SOLUTIONS } from "@/lib/public-site/site-data";
 import { logClientEvent, type ClientIdentity } from "./access";
 import { db, loadAccount, needVisible, ok, type Actor } from "./admin";
 import { familyOf, notReady } from "./documents";
+import { ownPhoto } from "./photos";
 import { ClientApiError } from "./guard";
 import { clientMeetings } from "./meetings";
 import { cleanChanges, CHANGE_FIELDS } from "./profile-fields";
@@ -51,8 +52,8 @@ export const clientPlanPage = (contactId: string): Promise<PlanPage | null> => s
 export const reviewCard = (contactId: string): Promise<ReviewCard> => soon(async () => ({ next: (await planOf(contactId)).nextReview })).then((r) => r ?? { next: null });
 
 export async function clientProfile(contactId: string): Promise<ClientProfile> {
-  const [d, family, requests] = await Promise.all([details(contactId), familyOf(contactId), soon(() => requestsOf(contactId, 5))]);
-  return { name: d.name, values: d.values, family: family.map((f) => f.name), requests };
+  const [d, family, requests, photo] = await Promise.all([details(contactId), familyOf(contactId), soon(() => requestsOf(contactId, 5)), ownPhoto(contactId)]);
+  return { name: d.name, values: d.values, family: family.map((f) => f.name), requests, photo };
 }
 
 export async function askChange(me: ClientIdentity, raw: unknown, note: string, ip: string | null) {

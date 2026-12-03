@@ -19,12 +19,14 @@ type Props = {
   /** Off in the sample preview: nothing is loaded or marked read. */
   live?: boolean;
   onSeen?: (lastId: string) => void;
+  /** The client's photo, for staff. */
+  photo?: (name: string) => React.ReactNode;
   openFile: (id: string) => void;
   empty: string;
   note: string;
 };
 
-export function Thread({ side, first, load, send, live = true, onSeen, openFile, empty, note }: Props) {
+export function Thread({ side, first, load, send, live = true, onSeen, photo, openFile, empty, note }: Props) {
   const [list, setList] = useState<ClientMessage[]>(first?.messages ?? []);
   const [more, setMore] = useState(first?.more ?? false);
   const [ready, setReady] = useState(Boolean(first));
@@ -96,7 +98,7 @@ export function Thread({ side, first, load, send, live = true, onSeen, openFile,
           const mine = m.from === side;
           return (
             <div key={m.id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-              <p className="mb-1 text-sm text-muted-foreground">{mine && side === "client" ? "You" : m.name}{side === "client" && !mine ? ", SIG" : ""} · {when(m.at)}</p>
+              <p className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">{!mine && photo ? photo(m.name) : null}<span>{mine && side === "client" ? "You" : m.name}{side === "client" && !mine ? ", SIG" : ""} · {when(m.at)}</span></p>
               <div className={cn("max-w-[85%] space-y-2 rounded-2xl px-4 py-3 text-base sm:max-w-[70%]", mine ? "bg-primary text-primary-foreground" : "bg-muted")}>
                 {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}
                 {m.file ? (m.file.id
