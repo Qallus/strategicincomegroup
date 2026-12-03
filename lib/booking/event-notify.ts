@@ -5,12 +5,12 @@ import { createDashboardNotification } from "@/lib/notifications/notify";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { buildIcs, type CalendarEvent } from "./ics";
 import { isTokenShape, sha256 } from "./manage";
-import { emailShell, esc, firstName, fmtWhen, siteUrl, tzLabel } from "./notify";
+import { emailShell, esc, firstName, fmtWhen, appUrl, tzLabel } from "./notify";
 import type { EventItem, EventRegistration } from "./types";
 
 type Input = { event: EventItem; registration: EventRegistration; cancelUrl?: string | null };
 
-export const eventCancelUrl = (token: string) => `${siteUrl()}/events/cancel/${token}`;
+export const eventCancelUrl = (token: string) => `${appUrl()}/events/cancel/${token}`;
 /** One email address can be sent this many confirmations for one event. */
 const MAX_EMAILS = 4;
 
@@ -27,7 +27,7 @@ export function eventCalendar(e: EventItem, uid: string, cancelled = false): Cal
     end: e.end_at ?? new Date(Date.parse(e.start_at) + 3_600_000).toISOString(),
     organizerName: "Strategic Income Group",
     organizerEmail: CONTACT.email,
-    url: `${siteUrl()}/events/${e.slug}`,
+    url: `${appUrl()}/events/${e.slug}`,
     sequence: cancelled ? 1 : 0,
     method: cancelled ? "CANCEL" : "PUBLISH",
   };
@@ -55,7 +55,7 @@ async function send(e: EventItem, r: EventRegistration, cancelled: boolean, canc
     subject: `${cancelled ? "Canceled" : wait ? "Waitlist" : "Confirmed"}: ${e.title}`,
     html: emailShell({
       preheader: `${e.title} · ${when}`, heading, intro, rows,
-      cta: { label: cancelled ? "See other events" : "Event details", href: cancelled ? `${siteUrl()}/events` : `${siteUrl()}/events/${e.slug}` },
+      cta: { label: cancelled ? "See other events" : "Event details", href: cancelled ? `${appUrl()}/events` : `${appUrl()}/events/${e.slug}` },
       footer: `${link} <a href="${CONTACT.phoneHref}" style="color:#1b2f6e">${CONTACT.phone}</a>.<br/>Strategic Income Group`,
     }),
     text: [intro, "", ...rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), "", !cancelled && cancelUrl ? `Cancel your spot: ${cancelUrl}` : "", `Questions? Call ${CONTACT.phone}.`].join("\n"),
