@@ -1,20 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { BookOpen, CalendarCheck, Home, LogOut, Phone, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarDays, Home, LogOut, MoreHorizontal, Phone, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CLIENT_PAGES } from "@/lib/client/widgets";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<string, LucideIcon> = { team: Users, resources: BookOpen };
+const ICONS: Record<string, LucideIcon> = { appointments: CalendarCheck, events: CalendarDays, team: Users, resources: BookOpen };
 
 /** The client portal frame: same look as the team dashboard, with a short menu. */
 export function ClientShell({ name, pagesOff, menu, children }: { name: string; pagesOff: string[]; menu: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const items = [{ href: "/client", label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href, label: p.label, icon: ICONS[p.id] }))];
+  const [more, setMore] = useState(false);
+  const bar = items.slice(0, 4).map((i) => (i.label === "Appointments" ? { ...i, label: "Book" } : i));
+  const rest = items.slice(4);
+  const tab = (active: boolean) => cn("flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-primary" : "text-muted-foreground");
   const on = (href: string) => (href === "/client" ? path === href : path === href || path.startsWith(`${href}/`));
   const logo = (cls: string) => (
     <Link href="/client" aria-label="Overview">
@@ -55,11 +61,18 @@ export function ClientShell({ name, pagesOff, menu, children }: { name: string; 
       </div>
       {menu ? (
         <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card/95 backdrop-blur lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-          {[...items, { href: "/book", label: "Book", icon: CalendarCheck }].map((i) => (
-            <Link key={i.href} href={i.href} aria-current={on(i.href) ? "page" : undefined} className={cn("flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium", on(i.href) ? "text-primary" : "text-muted-foreground")}>
-              <i.icon className="h-5 w-5" aria-hidden /> {i.label}
-            </Link>
+          {bar.map((i) => (
+            <Link key={i.href} href={i.href} aria-current={on(i.href) ? "page" : undefined} className={tab(on(i.href))}><i.icon className="h-5 w-5" aria-hidden /> {i.label}</Link>
           ))}
+          {rest.length ? (
+            <Sheet open={more} onOpenChange={setMore}>
+              <SheetTrigger className={tab(rest.some((i) => on(i.href)))}><MoreHorizontal className="h-5 w-5" aria-hidden /> More</SheetTrigger>
+              <SheetContent side="bottom" className="rounded-t-2xl">
+                <SheetHeader className="text-left"><SheetTitle>More</SheetTitle></SheetHeader>
+                <div className="mt-3 space-y-1">{rest.map((i) => <Link key={i.href} href={i.href} onClick={() => setMore(false)} className="flex h-14 items-center gap-3 rounded-md px-3 text-lg font-medium hover:bg-accent hover:text-accent-foreground"><i.icon className="h-5 w-5" aria-hidden /> {i.label}</Link>)}</div>
+              </SheetContent>
+            </Sheet>
+          ) : null}
         </nav>
       ) : null}
     </div>

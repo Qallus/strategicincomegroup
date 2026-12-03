@@ -1,20 +1,18 @@
 import "server-only";
-import { loadPublicEvents } from "@/lib/booking/data";
 import { widgetRequest } from "@/lib/dashboard/requests";
 import type { DashboardLayout, WidgetDataRequest, WidgetDataResult } from "@/lib/dashboard/types";
 import { getAllPosts } from "@/lib/public-site/posts";
 import { clientTeam } from "./data";
+import { clientEventList } from "./events";
+import { nextMeeting } from "./meetings";
 import type { ArticleCard, EventCard, TeamCard } from "./types";
 
 /** Whose cards. Always from the login (or, for a staff preview, a checked account), never from the request. */
 type Who = { contactId: string };
 
-export async function clientEvents(): Promise<EventCard[]> {
-  const now = Date.now();
-  return (await loadPublicEvents())
-    .filter((e) => e.audience !== "invite_only" && new Date(e.end_at ?? e.start_at).getTime() > now)
-    .slice(0, 6)
-    .map((e) => ({ title: e.title, href: `/events/${e.slug}`, startAt: e.start_at, timezone: e.timezone, place: e.location_type === "online" ? "Online" : e.location_name }));
+export async function clientEvents(contactId: string): Promise<EventCard[]> {
+  return (await clientEventList(contactId)).filter((e) => !e.past && !e.canceled).slice(0, 6)
+    .map((e) => ({ id: e.id, title: e.title, startAt: e.start, timezone: e.timezone, place: e.place, mine: e.mine ? (e.mine.status === "waitlisted" ? "Waitlist" : "Signed up") : null }));
 }
 export async function clientArticles(limit = 4): Promise<ArticleCard[]> {
   return (await getAllPosts()).slice(0, limit).map((p) => ({ title: p.title, href: `/resources/${p.slug}`, date: p.date, minutes: p.readingMinutes, image: p.image, excerpt: p.excerpt }));
@@ -22,7 +20,8 @@ export async function clientArticles(limit = 4): Promise<ArticleCard[]> {
 
 const LOADERS: Record<string, (who: Who) => Promise<unknown>> = {
   c_team: (w) => clientTeam(w.contactId),
-  c_events: () => clientEvents(),
+  c_meeting: (w) => nextMeeting(w.contactId),
+  c_events: (w) => clientEvents(w.contactId),
   c_articles: () => clientArticles(),
 };
 
@@ -46,6 +45,7 @@ export async function seedFor(who: Who, layout: DashboardLayout) {
   return runClientRequests(who, layout.rows.flatMap((r) => r.widgets.map(widgetRequest)).filter((r): r is WidgetDataRequest => Boolean(r)));
 }
 
+const NOBODY = "00000000-0000-0000-0000-000000000000";
 /** Made-up team for the layout editors, so designing a page never opens a client's record. */
 export async function sampleSeed(): Promise<Record<string, WidgetDataResult>> {
   const team: TeamCard[] = [
@@ -53,6 +53,6 @@ export async function sampleSeed(): Promise<Record<string, WidgetDataResult>> {
     { role: "csa", name: "Their CSA", title: "Client service associate", photo: null, phone: null, email: null, bookingHref: null },
   ];
   const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
-  const [events, articles] = await Promise.all([clientEvents().catch(() => []), clientArticles().catch(() => [])]);
-  return { "c_team:{}": ok(team), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
+  const [events, articles] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => [])]);
+  return { "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
 }

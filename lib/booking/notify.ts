@@ -35,10 +35,10 @@ type PlannerContact = { name: string; email: string | null; phone: string | null
 
 const LOCATION_LABEL: Record<string, string> = { video: "Video call", phone: "Phone call", in_person: "In person", custom: "Details to follow" };
 
-const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://strategicincomegroup.com").replace(/\/$/, "");
-const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://strategicincomegroup.com").replace(/\/$/, "");
+export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://strategicincomegroup.com").replace(/\/$/, "");
+export const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://strategicincomegroup.com").replace(/\/$/, "");
 
-function fmtWhen(iso: string, tz: string, opts: Intl.DateTimeFormatOptions = {}) {
+export function fmtWhen(iso: string, tz: string, opts: Intl.DateTimeFormatOptions = {}) {
   return new Date(iso).toLocaleString("en-US", {
     timeZone: tz, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...opts,
   });
@@ -46,9 +46,9 @@ function fmtWhen(iso: string, tz: string, opts: Intl.DateTimeFormatOptions = {})
 function fmtShort(iso: string, tz: string) {
   return new Date(iso).toLocaleString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
-const tzLabel = (tz: string) => tz.replace(/_/g, " ").replace(/^America\//, "");
-const firstName = (n: string) => n.trim().split(/\s+/)[0] || n;
-const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const tzLabel = (tz: string) => tz.replace(/_/g, " ").replace(/^America\//, "");
+export const firstName = (n: string) => n.trim().split(/\s+/)[0] || n;
+export const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function locationText(b: Pick<Booking, "location_type" | "location_details">, office?: string | null) {
   const base = LOCATION_LABEL[b.location_type] ?? "Details to follow";
@@ -116,7 +116,7 @@ async function resolvePlanner(sb: Admin, type: BookingType): Promise<PlannerCont
 
 // ── Email ─────────────────────────────────────────────────────────────────────
 
-function emailShell(opts: { preheader: string; heading: string; intro: string; rows: [string, string][]; body?: string; cta?: { label: string; href: string } | null; footer: string }) {
+export function emailShell(opts: { preheader: string; heading: string; intro: string; rows: [string, string][]; body?: string; cta?: { label: string; href: string } | null; footer: string }) {
   const rows = opts.rows
     .filter(([, v]) => v)
     .map(
@@ -232,8 +232,9 @@ async function recordConsent(sb: Admin, b: Booking, notify: { email: boolean; sm
   const phone = b.invitee_phone ? toE164(b.invitee_phone) : null;
   const now = new Date().toISOString();
 
-  let contactId: string | null = null;
-  if (email) {
+  // A portal booking knows exactly who it is for; an email can be shared by spouses.
+  let contactId: string | null = b.contact_id ?? null;
+  if (!contactId && email) {
     const { data } = await sb.from("contacts").select("id").ilike("email", email).limit(1).maybeSingle();
     contactId = data?.id ?? null;
   }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarCheck, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export default async function ClientTeamPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                {t.role === "planner" || t.bookingHref ? <Button asChild className="h-12 text-base"><a href={t.bookingHref || "/book"}><CalendarCheck className="h-5 w-5" /> Book a meeting</a></Button> : null}
+                {t.role === "planner" ? <Button asChild className="h-12 text-base"><Link href="/client/appointments?book=1"><CalendarCheck className="h-5 w-5" /> Book a meeting</Link></Button> : null}
                 <Button asChild variant="outline" className="h-12 text-base"><a href={t.phone ? `tel:${t.phone.replace(/[^+\d]/g, "")}` : CONTACT.phoneHref}><Phone className="h-5 w-5" /> {t.phone || CONTACT.phone}</a></Button>
                 {t.email ? <Button asChild variant="outline" className="h-12 text-base"><a href={`mailto:${t.email}`}><Mail className="h-5 w-5" /> Email</a></Button> : null}
               </div>

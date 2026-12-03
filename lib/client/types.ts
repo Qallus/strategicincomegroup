@@ -1,3 +1,5 @@
+import type { BookingStatus, IntakeQuestion, RegistrationStatus } from "@/lib/booking/types";
+
 export type TeamRole = "planner" | "csa";
 export type TeamChoice = { employeeId: string; name: string; source: "staff" | "redtail" } | null;
 
@@ -30,5 +32,21 @@ export type PortalData = {
 export type AuditRow = { id: number; action: string; actor: string; details: Record<string, unknown>; at: string };
 
 export type TeamCard = { role: TeamRole; name: string; title: string | null; photo: string | null; phone: string | null; email: string | null; bookingHref: string | null };
-export type EventCard = { title: string; href: string; startAt: string; timezone: string; place: string | null };
+export type EventCard = { id: string; title: string; startAt: string; timezone: string; place: string; mine: string | null };
 export type ArticleCard = { title: string; href: string; date: string; minutes: number; image: string | null; excerpt: string };
+
+export type MeetingCard = {
+  id: string; reference: string; name: string; host: string; start: string; end: string; timezone: string; where: string;
+  status: BookingStatus; upcoming: boolean; canChange: boolean; cutoff: string; maxAdvanceDays: number;
+};
+export type BookableMeeting = {
+  id: string; name: string; description: string | null; minutes: number; host: string; where: string; timezone: string; maxAdvanceDays: number; questions: IntakeQuestion[];
+};
+export type ClientEvent = {
+  id: string; slug: string; title: string; summary: string | null; image: string | null; start: string; end: string | null; timezone: string; place: string;
+  past: boolean; canceled: boolean; price: number; maxParty: number; questions: IntakeQuestion[]; joinable: boolean; needsSignUp: boolean; full: boolean;
+  mine: { id: string; status: RegistrationStatus; people: number; canCancel: boolean } | null;
+  joinUrl: string | null; note: string | null;
+};
+/** Meetings and sign-ups that may belong to a client, for staff to confirm. */
+export type PossibleMatch = { kind: "meeting" | "event"; id: string; title: string; start: string; name: string; email: string | null; linked: boolean };

@@ -141,6 +141,19 @@ export class SlotTakenError extends Error {
   constructor() { super("That time was just taken. Please pick another slot."); }
 }
 
+/** Open times on a booking page, up to its furthest bookable day. */
+export async function openSlots(type: BookingType, fromDate?: string, toDate?: string, excludeBookingId?: string) {
+  const from = fromDate || utcToZonedDate(new Date(), type.timezone || "America/Phoenix");
+  const maxTo = new Date(Date.now() + (type.max_advance_days || 60) * 86400000).toISOString().slice(0, 10);
+  const to = toDate && toDate <= maxTo ? toDate : maxTo;
+  // A day either side, so meetings near midnight UTC still block their time.
+  const day = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString();
+  const [rules, overrides, bookings] = await Promise.all([
+    loadAvailability(type.id), loadDateOverrides(type.id), loadBlockingBookings(type, day(from, -1), day(to, 2), excludeBookingId),
+  ]);
+  return computeSlots({ type, rules, overrides, bookings, fromDate: from, toDate: to });
+}
+
 /** Open slots for moving an existing booking (its own time doesn't block itself). */
 export async function slotsForReschedule(booking: Booking, type: BookingType, fromDate?: string, toDate?: string, opts: { ignoreNotice?: boolean } = {}) {
   const today = utcToZonedDate(new Date(), type.timezone || "America/Phoenix");

@@ -3,6 +3,7 @@ import { errorMessage } from "@/lib/errors";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import { addFamily, auditFor, portalData, removeFamily, resetTwoStep, saveAlias, saveSettings, searchContacts, setPaused, setTeam } from "@/lib/client/admin";
 import { clearClientOwn, setPage } from "@/lib/client/layouts";
+import { possibleMatches, setMatch } from "@/lib/client/matches";
 import { inviteClient, resendInvite, revokeInvite } from "@/lib/client/invites";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
   try {
     if (q.get("contacts") !== null) return NextResponse.json({ contacts: await searchContacts(a.actor, q.get("contacts") ?? "") }, noStore);
     if (q.get("audit")) return NextResponse.json({ rows: await auditFor(a.actor, q.get("audit")!) }, noStore);
+    if (q.get("matches")) return NextResponse.json({ rows: await possibleMatches(a.actor, q.get("matches")!) }, noStore);
     return NextResponse.json(await portalData(a.actor), noStore);
   } catch (e) {
     return fail(e);
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
       case "team": await setTeam(me, s("id"), s("role") as "planner" | "csa", s("employeeId") || null); break;
       case "family_add": await addFamily(me, s("id"), s("contactId"), s("relationship")); break;
       case "family_remove": await removeFamily(me, s("id"), s("contactId")); break;
+      case "match": await setMatch(me, s("id"), s("kind"), s("recordId"), b.on === true); break;
       case "alias": await saveAlias(me, s("name"), s("employeeId") || null); break;
       case "page": await setPage(me, s("page"), b.on === true); break;
       case "layout_clear_own": await clearClientOwn(me, s("id")); break;

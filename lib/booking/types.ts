@@ -131,6 +131,8 @@ export type Booking = {
   cancelled_at?: string | null;
   cancelled_by?: "client" | "staff" | null;
   ics_sequence?: number;
+  // Portal client (202612030340)
+  contact_id?: string | null;
   created_at?: string;
   updated_at?: string;
   // joined
@@ -198,6 +200,10 @@ export type EventRegistration = {
   answers: Record<string, unknown>;
   notes: string | null;
   source: string | null;
+  contact_id?: string | null;
+  cancelled_at?: string | null;
+  cancelled_by?: "client" | "staff" | null;
+  cancel_token_hash?: string | null;
   created_at?: string;
   updated_at?: string;
   event?: Pick<EventItem, "title" | "slug"> | null;

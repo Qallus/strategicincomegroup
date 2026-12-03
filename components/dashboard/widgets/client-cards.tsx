@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, CalendarCheck, CalendarDays, Mail, Phone } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { makeRequest } from "@/lib/dashboard/requests";
-import type { ArticleCard, EventCard, TeamCard } from "@/lib/client/types";
+import type { ArticleCard, EventCard, MeetingCard, TeamCard } from "@/lib/client/types";
 import { CONTACT, OFFICES, PHASES } from "@/lib/public-site/site-data";
 import { useWidgetData } from "../use-widget-data";
 import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton, type WidgetProps } from "./shell";
@@ -21,7 +21,7 @@ function Body<T>({ d, children }: { d: ReturnType<typeof useCard<T>>; children: 
   return <>{children(d.data)}</>;
 }
 
-const book = (t: TeamCard | undefined) => t?.bookingHref || "/book";
+const BOOK = "/client/appointments?book=1";
 const ROLE = { planner: "Your planner", csa: "Your client service associate" };
 
 function Person({ t, actions }: { t: TeamCard; actions?: boolean }) {
@@ -35,7 +35,7 @@ function Person({ t, actions }: { t: TeamCard; actions?: boolean }) {
         <p className="text-sm text-muted-foreground">{ROLE[t.role]}</p>
         <p className="text-lg font-semibold leading-snug">{t.name}</p>
         {t.title ? <p className="text-sm text-muted-foreground">{t.title}</p> : null}
-        {actions ? <Button asChild className="mt-3 h-11 text-base"><a href={book(t)}>Book a meeting</a></Button> : null}
+        {actions ? <Button asChild className="mt-3 h-11 text-base"><Link href={BOOK}>Book a meeting</Link></Button> : null}
       </div>
     </div>
   );
@@ -55,12 +55,10 @@ function Team({ def, plannerOnly }: WidgetProps & { plannerOnly?: boolean }) {
 }
 
 function Actions({ def }: WidgetProps) {
-  const d = useCard<TeamCard[]>(def.dataKey);
-  const planner = d.data?.find((t) => t.role === "planner");
   return (
     <WidgetShell icon={def.icon} title={def.title}>
       <div className="grid gap-2 pt-1">
-        <Button asChild className="h-12 justify-start text-base"><a href={book(planner)}><CalendarCheck className="h-5 w-5" /> Book a meeting</a></Button>
+        <Button asChild className="h-12 justify-start text-base"><Link href={BOOK}><CalendarCheck className="h-5 w-5" /> Book a meeting</Link></Button>
         <Button asChild variant="outline" className="h-12 justify-start text-base"><a href={CONTACT.phoneHref}><Phone className="h-5 w-5" /> Call SIG</a></Button>
         <Button asChild variant="outline" className="h-12 justify-start text-base"><a href={`mailto:${CONTACT.email}`}><Mail className="h-5 w-5" /> Email SIG</a></Button>
         <p className="text-sm text-muted-foreground">Please don&rsquo;t email account numbers or tax forms.</p>
@@ -69,15 +67,34 @@ function Actions({ def }: WidgetProps) {
   );
 }
 
+function Meeting({ def }: WidgetProps) {
+  const d = useCard<MeetingCard | null>(def.dataKey);
+  return (
+    <WidgetShell icon={CalendarClock} title={def.title} href="/client/appointments" hrefLabel="All">
+      <Body d={d}>{(m) => m ? (
+        <div className="space-y-1 pt-1 text-base">
+          <p className="font-serif text-2xl leading-snug">{new Date(m.start).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: m.timezone })}</p>
+          <p className="text-lg font-semibold">{new Date(m.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: m.timezone, timeZoneName: "short" })}</p>
+          <p>{m.name} with {m.host}</p>
+          <p className="text-sm text-muted-foreground">{m.where}</p>
+        </div>
+      ) : (
+        <div className="space-y-3 pt-1"><p className="text-base text-muted-foreground">No meeting booked yet.</p><Button asChild className="h-11 text-base"><Link href={BOOK}>Book a meeting</Link></Button></div>
+      )}</Body>
+    </WidgetShell>
+  );
+}
+
 function Events({ def }: WidgetProps) {
   const d = useCard<EventCard[]>(def.dataKey);
   return (
-    <WidgetShell icon={CalendarDays} title={def.title} href="/events" hrefLabel="All">
+    <WidgetShell icon={CalendarDays} title={def.title} href="/client/events" hrefLabel="All">
       <Body d={d}>{(list) => list.length ? (
         <ul className="divide-y">{list.slice(0, 4).map((e) => (
-          <li key={e.href}><Link href={e.href} className="block py-3 hover:underline">
+          <li key={e.id}><Link href="/client/events" className="block py-3 hover:underline">
             <span className="block text-base font-medium">{e.title}</span>
-            <span className="text-sm text-muted-foreground">{new Date(e.startAt).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: e.timezone || "America/Phoenix" })}{e.place ? ` · ${e.place}` : ""}</span>
+            <span className="text-sm text-muted-foreground">{new Date(e.startAt).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: e.timezone || "America/Phoenix" })}{` · ${e.place}`}</span>
+            {e.mine ? <span className="block text-sm font-semibold">{e.mine}</span> : null}
           </Link></li>
         ))}</ul>
       ) : <WidgetEmpty icon={CalendarDays}><span className="text-base">No events right now. Check back soon.</span></WidgetEmpty>}</Body>
@@ -142,6 +159,7 @@ export default function ClientCard(p: WidgetProps) {
     case "c_welcome": return <Welcome />;
     case "c_planner": return <Team {...p} plannerOnly />;
     case "c_team": return <Team {...p} />;
+    case "c_meeting": return <Meeting {...p} />;
     case "c_actions": return <Actions {...p} />;
     case "c_events": return <Events {...p} />;
     case "c_articles": return <Articles {...p} />;

@@ -283,6 +283,8 @@ export async function createBooking(input: {
   manage_token_hash?: string | null;
   /** Planner page of the booking type — widens the double-booking guard to the planner's whole calendar. */
   host_slug?: string | null;
+  /** The signed-in portal client (202612030340). Never guessed from an email. */
+  contact_id?: string | null;
 }): Promise<Booking> {
   const sb = createSupabaseAdminClient();
 
@@ -306,6 +308,7 @@ export async function createBooking(input: {
     location_details: input.location_details ?? null,
     answers: input.answers ?? {},
     source: input.source ?? "public",
+    ...(input.contact_id ? { contact_id: input.contact_id } : {}),
   };
   const notifyCols = input.notify
     ? {
@@ -494,12 +497,17 @@ export async function createRegistration(input: {
   source?: string;
   /** Website first/last touch (202611210190). Dropped silently if the columns don't exist yet. */
   attribution?: AttributionPayload;
+  /** The signed-in portal client (202612030340). Never guessed from an email. */
+  contact_id?: string | null;
+  /** SHA-256 of the cancel link (202612030340). Dropped silently if the column doesn't exist yet. */
+  cancel_token_hash?: string | null;
 }): Promise<{ registration: EventRegistration; waitlisted: boolean }> {
   const sb = createSupabaseAdminClient();
   const { data: event, error: evErr } = await sb.from("events").select("*").eq("id", input.event_id).maybeSingle();
   if (evErr) throw new Error(evErr.message);
   if (!event) throw new Error("Event not found.");
   if (event.status !== "published") throw new Error("Registration is not open for this event.");
+  if (new Date(event.end_at ?? event.start_at) < new Date()) throw new Error("Registration has closed. This event is over.");
   if (event.registration_closes_at && new Date(event.registration_closes_at) < new Date()) {
     throw new Error("Registration for this event has closed.");
   }
@@ -525,13 +533,20 @@ export async function createRegistration(input: {
     status: waitlisted ? "waitlisted" : "registered",
     answers: input.answers ?? {},
     source: input.source ?? "public",
+    ...(input.contact_id ? { contact_id: input.contact_id } : {}),
   };
   const attrCols = attributionCols(input.attribution);
-  let { data, error } = await sb.from("event_registrations").insert(attrCols ? { ...row, ...attrCols } : row).select("*").single();
+  const tokenCols = input.cancel_token_hash ? { cancel_token_hash: input.cancel_token_hash } : {};
+  let { data, error } = await sb.from("event_registrations").insert({ ...row, ...(attrCols ?? {}), ...tokenCols }).select("*").single();
+  if (error && input.cancel_token_hash && isMissingColumnError(error)) {
+    // 202612030340 hasn't been applied yet: register anyway, without the cancel link.
+    ({ data, error } = await sb.from("event_registrations").insert({ ...row, ...(attrCols ?? {}) }).select("*").single());
+  }
   if (error && attrCols && isMissingColumnError(error)) {
     console.warn("[events] attribution columns missing; saving registration without them. Apply 202611210190_analytics.sql.");
     ({ data, error } = await sb.from("event_registrations").insert(row).select("*").single());
   }
+  if (error?.code === "23505") throw new Error("You're already signed up for this event.");
   if (error) throw new Error(error.message);
   return { registration: data as unknown as EventRegistration, waitlisted };
 }

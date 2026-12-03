@@ -1,4 +1,4 @@
-import { BookOpen, CalendarCheck, CalendarDays, Handshake, Layers, MapPin, Sparkles, Users } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Handshake, Layers, MapPin, Sparkles, Users } from "lucide-react";
 import type { WidgetDef } from "@/lib/dashboard/registry";
 
 // Cards for the client portal. Each later phase adds its own (documents, to-dos, messages, reviews).
@@ -8,8 +8,9 @@ export const CLIENT_WIDGETS: WidgetDef[] = [
   card({ kind: "c_welcome", title: "Welcome", description: "A short hello from SIG.", icon: Sparkles, sizes: ["m", "l"], defaultSize: "l" }),
   card({ kind: "c_planner", title: "My planner", description: "Your planner, with a button to book a meeting.", icon: Handshake, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
   card({ kind: "c_team", title: "My team", description: "Everyone at SIG who looks after you.", icon: Users, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
-  card({ kind: "c_actions", title: "Quick actions", description: "Book, call or email in one tap.", icon: CalendarCheck, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
-  card({ kind: "c_events", title: "Upcoming events", description: "SIG events you can join.", icon: CalendarDays, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_events" }),
+  card({ kind: "c_meeting", title: "Next meeting", description: "When and where they meet you next.", icon: CalendarClock, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_meeting" }),
+  card({ kind: "c_actions", title: "Quick actions", description: "Book, call or email in one tap.", icon: CalendarCheck, sizes: ["m", "l"], defaultSize: "m" }),
+  card({ kind: "c_events", title: "Upcoming events", description: "SIG events you can join, and the ones you joined.", icon: CalendarDays, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_events" }),
   card({ kind: "c_articles", title: "Helpful articles", description: "The newest from SIG.", icon: BookOpen, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_articles" }),
   card({ kind: "c_phases", title: "Three Phases of Wealth", description: "How SIG plans for each stage.", icon: Layers, sizes: ["m", "l"], defaultSize: "l" }),
   card({ kind: "c_contact", title: "Contact SIG", description: "Phone, hours and offices.", icon: MapPin, sizes: ["m", "l"], defaultSize: "m" }),
@@ -18,6 +19,8 @@ export const CLIENT_KINDS = CLIENT_WIDGETS.map((w) => w.kind);
 
 /** Menu pages. Overview is always on. */
 export const CLIENT_PAGES = [
+  { id: "appointments", href: "/client/appointments", label: "Appointments" },
+  { id: "events", href: "/client/events", label: "Events" },
   { id: "team", href: "/client/team", label: "My Team" },
   { id: "resources", href: "/client/resources", label: "Resources" },
 ] as const;

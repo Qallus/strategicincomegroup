@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CLIENT_PAGES } from "@/lib/client/widgets";
-import type { AuditRow, PortalClient, PortalData, PortalEmployee, TeamRole } from "@/lib/client/types";
+import type { AuditRow, PossibleMatch, PortalClient, PortalData, PortalEmployee, TeamRole } from "@/lib/client/types";
 
 export type Post = (action: string, body?: Record<string, unknown>) => Promise<void>;
 export type Get = <T>(q?: string) => Promise<T>;
@@ -28,6 +28,8 @@ const ACTIONS: Record<string, string> = {
   account_created: "Created their login", terms_accepted: "Accepted the terms", paused: "Access paused", resumed: "Access resumed",
   previewed: "Page previewed by staff", layout_made: "Page made for this client", layout_reset: "Page set back to SIG's default", layout_client_cleared: "Client's own page changes removed",
   two_step_reset: "Two-step login reset", team_changed: "Team changed", family_linked: "Family member linked", family_unlinked: "Family member removed",
+  meeting_booked: "Booked a meeting", meeting_moved: "Moved a meeting", meeting_canceled: "Canceled a meeting", event_joined: "Signed up for an event", event_left: "Canceled an event sign-up",
+  record_linked: "Website meeting or sign-up linked", record_unlinked: "Meeting or sign-up unlinked",
 };
 
 export function Err({ children }: { children: React.ReactNode }) {
@@ -140,12 +142,14 @@ export function ClientDialog({ client, employees, canEdit, onClose, get, post }:
   client: PortalClient | null; employees: PortalEmployee[]; canEdit: boolean; onClose: () => void; get: Get; post: Post;
 }) {
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
+  const [matches, setMatches] = useState<PossibleMatch[]>([]);
   const [adding, setAdding] = useState(false);
   const [relation, setRelation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const id = client?.id;
   const loadAudit = useCallback(() => {
+    if (id) get<{ rows: PossibleMatch[] }>(`?matches=${id}`).then((r) => setMatches(r.rows)).catch((e) => setError(msg(e)));
     if (id) get<{ rows: AuditRow[] }>(`?audit=${id}`).then((r) => setAudit(r.rows)).catch((e) => setError(msg(e)));
   }, [id, get]);
   useEffect(loadAudit, [loadAudit]);
@@ -209,6 +213,19 @@ export function ClientDialog({ client, employees, canEdit, onClose, get, post }:
             </div>
           ) : null}
         </section>
+
+        {matches.length ? (
+          <section className="space-y-2">
+            <h3 className="font-semibold">Meetings and events</h3>
+            <p className="text-xs text-muted-foreground">Same email or name. Spouses can share an email, so check before linking.</p>
+            {matches.map((m) => (
+              <div key={m.kind + m.id} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
+                <span className="min-w-0"><span className="block font-medium">{m.title}</span><span className="text-xs text-muted-foreground">{[m.name, m.email, m.start ? new Date(m.start).toLocaleDateString() : ""].filter(Boolean).join(" · ")}</span></span>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => run("match", { kind: m.kind, recordId: m.id, on: !m.linked })}>{m.linked ? "Unlink" : "This is theirs"}</Button>
+              </div>
+            ))}
+          </section>
+        ) : null}
 
         <section className="space-y-2">
           <h3 className="font-semibold">Activity</h3>

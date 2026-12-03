@@ -16,6 +16,8 @@ export type NotificationType =
   | "booking_created"
   | "booking_rescheduled"
   | "booking_cancelled"
+  | "event_registered"
+  | "event_cancelled"
   | "system_alert";
 
 /** Alert severity. Leave unset for an ordinary notification (not shown in the Alerts feed). */
