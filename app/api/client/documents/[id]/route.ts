@@ -11,7 +11,9 @@ const headers = { "cache-control": "no-store", "referrer-policy": "no-referrer" 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const me = await requireClient();
-    if ((await pagesOff()).includes("documents")) throw new ClientApiError("Not available.", 403);
+    // Files also open from a message, so either page being on is enough.
+    const off = await pagesOff();
+    if (off.includes("documents") && off.includes("messages")) throw new ClientApiError("Not available.", 403);
     const url = await openClientDoc(me, (await params).id, new URL(request.url).searchParams.get("download") === "1", requestIp(request));
     return NextResponse.redirect(url, { status: 302, headers });
   } catch (e) {

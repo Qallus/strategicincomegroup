@@ -20,6 +20,7 @@ export type NotificationType =
   | "event_cancelled"
   | "client_file"
   | "client_task"
+  | "client_message"
   | "system_alert";
 
 /** Alert severity. Leave unset for an ordinary notification (not shown in the Alerts feed). */

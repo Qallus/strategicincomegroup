@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { notReady } from "@/lib/client/documents";
+import { ClientApiError, clientError, requireClient } from "@/lib/client/guard";
+import { pagesOff } from "@/lib/client/layouts";
+import { unreadForClient } from "@/lib/client/messages";
+import { readNotices, setEmailAlerts, unreadNotices } from "@/lib/client/notices";
+
+// The bell count, "mark all read" and the email choice.
+export async function GET() {
+  try {
+    const me = await requireClient();
+    const off = await pagesOff();
+    const [unread, messages] = await Promise.all([unreadNotices(me.contactId), off.includes("messages") ? 0 : unreadForClient(me.contactId, me.profileId)]);
+    return NextResponse.json({ unread, messages }, { headers: { "cache-control": "no-store" } });
+  } catch (e) {
+    return clientError(e);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const me = await requireClient();
+    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    if (b.action === "read") await readNotices(me);
+    else if (b.action === "email") await setEmailAlerts(me, b.on === true);
+    else throw new ClientApiError("Unknown action.", 400);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return clientError(notReady(e) ? new ClientApiError("This isn't ready yet.", 503) : e);
+  }
+}

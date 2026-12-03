@@ -5,7 +5,7 @@ import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Mail, Phone } fro
 import { Button } from "@/components/ui/button";
 import { makeRequest } from "@/lib/dashboard/requests";
 import { categoryLabel } from "@/lib/client/files";
-import type { ArticleCard, ClientTask, DocCard, EventCard, MeetingCard, TeamCard } from "@/lib/client/types";
+import type { ArticleCard, ClientTask, DocCard, EventCard, MessageCard, MeetingCard, TeamCard } from "@/lib/client/types";
 import { CONTACT, OFFICES, PHASES } from "@/lib/public-site/site-data";
 import { useWidgetData } from "../use-widget-data";
 import { WidgetEmpty, WidgetError, WidgetShell, WidgetSkeleton, type WidgetProps } from "./shell";
@@ -81,6 +81,21 @@ function Meeting({ def }: WidgetProps) {
         </div>
       ) : (
         <div className="space-y-3 pt-1"><p className="text-base text-muted-foreground">No meeting booked yet.</p><Button asChild className="h-11 text-base"><Link href={BOOK}>Book a meeting</Link></Button></div>
+      )}</Body>
+    </WidgetShell>
+  );
+}
+
+function Messages({ def }: WidgetProps) {
+  const d = useCard<MessageCard>(def.dataKey);
+  return (
+    <WidgetShell icon={def.icon} title={def.title} href="/client/messages" hrefLabel="Open">
+      <Body d={d}>{(m) => (
+        <div className="space-y-3 pt-1">
+          {m.unread ? <p className="text-base font-semibold">{m.unread === 1 ? "1 new message" : `${m.unread} new messages`}</p> : null}
+          {m.last ? <Link href="/client/messages" className="block hover:underline"><span className="block text-sm text-muted-foreground">{m.last.name}</span><span className="line-clamp-3 break-words text-base">{m.last.body}</span></Link> : <p className="text-base text-muted-foreground">No messages yet.</p>}
+          <Button asChild variant="outline" className="h-11 text-base"><Link href="/client/messages">Write a message</Link></Button>
+        </div>
       )}</Body>
     </WidgetShell>
   );
@@ -188,6 +203,7 @@ export default function ClientCard(p: WidgetProps) {
     case "c_planner": return <Team {...p} plannerOnly />;
     case "c_team": return <Team {...p} />;
     case "c_meeting": return <Meeting {...p} />;
+    case "c_messages": return <Messages {...p} />;
     case "c_tasks": return <Tasks {...p} />;
     case "c_documents": return <Documents {...p} />;
     case "c_actions": return <Actions {...p} />;

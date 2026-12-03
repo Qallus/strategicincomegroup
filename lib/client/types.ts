@@ -18,6 +18,8 @@ export type PortalClient = {
   csa: TeamChoice;
   household: { id: string; name: string; members: { contactId: string; name: string; relationship: string | null }[] } | null;
   createdAt: string;
+  /** Their message is the last one, so they're waiting for an answer. */
+  waitingSince: string | null;
 };
 
 export type PortalEmployee = { id: string; name: string; title: string | null; hasLogin: boolean };
@@ -55,3 +57,8 @@ export type ClientDoc = { id: string; title: string; fileName: string; category:
 export type StaffDoc = { id: string; title: string; fileName: string; category: string; size: number; at: string; source: "staff" | "client" | "cloud"; scanned: boolean; sharedWith: string[]; opened: boolean };
 export type DocCard = { id: string; title: string; category: string; at: string; isNew: boolean };
 export type ClientTask = { id: string; title: string; details: string | null; due: string | null; wantsFile: boolean; status: "open" | "done" | "canceled"; doneAt: string | null };
+
+export type ClientNotice = { id: string; title: string; href: string; read: boolean; at: string };
+export type ClientMessage = { id: string; from: "client" | "staff"; name: string; body: string; at: string; file: { id: string | null; title: string } | null };
+export type MessagePage = { messages: ClientMessage[]; more: boolean };
+export type MessageCard = { unread: number; last: { name: string; body: string; at: string } | null };

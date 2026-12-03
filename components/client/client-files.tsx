@@ -15,9 +15,10 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { CATEGORIES, categoryLabel, fileSize } from "@/lib/client/files";
-import type { ClientTask, StaffDoc } from "@/lib/client/types";
+import type { ClientTask, MessagePage, StaffDoc } from "@/lib/client/types";
 import { Err, msg } from "./portal-dialogs";
 import { dueText } from "./tasks";
+import { Thread } from "./thread";
 import { postForm, UploadDialog } from "./upload-dialog";
 
 const API = "/api/admin/client-portal/files";
@@ -25,7 +26,7 @@ type Data = { docs: StaffDoc[]; people: { contactId: string; name: string }[]; t
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const SOURCE = { staff: "SIG upload", cloud: "From Cloud", client: "Client sent" };
 
-export function ClientFiles({ accountId, contactId }: { accountId: string; contactId: string }) {
+export function ClientFiles({ accountId, contactId, tab }: { accountId: string; contactId: string; tab: string }) {
   const token = useDashboardActionToken();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -42,6 +43,12 @@ export function ClientFiles({ accountId, contactId }: { accountId: string; conta
     setError("");
   }, [accountId, token]);
   useEffect(() => { void load(); }, [load]);
+  const loadMessages = useCallback(async (before?: string): Promise<MessagePage> => {
+    const res = await fetch(`/api/admin/client-portal/messages?id=${accountId}${before ? `&before=${encodeURIComponent(before)}` : ""}`, { headers: { "x-sig-action-token": token }, cache: "no-store" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? "Couldn't load.");
+    return json as MessagePage;
+  }, [accountId, token]);
 
   const post = useCallback(async (action: string, body: Record<string, unknown> = {}) => {
     const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json", "x-sig-action-token": token }, body: JSON.stringify({ action, id: accountId, ...body }) });
@@ -54,11 +61,12 @@ export function ClientFiles({ accountId, contactId }: { accountId: string; conta
   const back = <Link href="/dashboard/client-portal" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:underline"><ArrowLeft className="h-4 w-4" /> All clients</Link>;
   if (!data) return <div className="space-y-4">{back}{error ? <Err>{error}</Err> : <p className="text-sm text-muted-foreground">Loading…</p>}</div>;
 
-  const open = async (d: StaffDoc) => {
+  const open = (d: StaffDoc) => openId(d.id);
+  const openId = async (docId: string) => {
     // Opened first, so the browser doesn't block it as a pop-up.
     const w = window.open("", "_blank");
     try {
-      const { url } = await post("open", { docId: d.id });
+      const { url } = await post("open", { docId });
       if (w) {
         w.opener = null;
         w.location.href = url!;
@@ -76,8 +84,17 @@ export function ClientFiles({ accountId, contactId }: { accountId: string; conta
     <div className="space-y-4">
       {back}
       {error ? <Err>{error}</Err> : null}
-      <Tabs defaultValue="documents">
-        <TabsList><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="tasks">To-dos</TabsTrigger></TabsList>
+      <Tabs defaultValue={tab}>
+        <TabsList><TabsTrigger value="messages">Messages</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="tasks">To-dos</TabsTrigger></TabsList>
+        <TabsContent value="messages" className="mt-4">
+          <Thread
+            side="staff" first={null} load={loadMessages}
+            send={(body, file) => postForm("/api/admin/client-portal/messages", { id: accountId, body, ...(file ? { file } : {}) }, { "x-sig-action-token": token })}
+            openFile={(id) => void openId(id)}
+            empty="No messages yet."
+            note="The client's whole SIG team can see this conversation. Messages can't be changed or deleted."
+          />
+        </TabsContent>
         <TabsContent value="documents" className="mt-4">
           <DataView<StaffDoc>
             storageKey="client-files" noun={["file", "files"]} defaultView="list" views={["list", "table", "cards"]}

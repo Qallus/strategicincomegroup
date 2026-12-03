@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Eye, FolderLock, LayoutGrid, Mail, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
+import { Ban, Eye, FolderLock, LayoutGrid, Mail, MessagesSquare, Pause, Play, ShieldAlert, UserCheck, Users, UserX } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataView, type DataAction, type DataColumn } from "@/components/dashboard/collection";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
@@ -61,10 +61,12 @@ export function ClientPortalManager() {
     { id: "planner", label: "Planner", width: 160, sort: (c) => c.planner?.name, exportValue: (c) => c.planner?.name ?? "", cell: (c) => c.planner?.name ?? "—" },
     { id: "csa", label: "CSA", width: 160, sort: (c) => c.csa?.name, exportValue: (c) => c.csa?.name ?? "", cell: (c) => c.csa?.name ?? "—" },
     { id: "household", label: "Household", width: 160, sort: (c) => c.household?.name, exportValue: (c) => c.household?.name ?? "", cell: (c) => c.household?.name ?? "—" },
+    { id: "waiting", label: "Messages", width: 140, sort: (c) => c.waitingSince, exportValue: (c) => (c.waitingSince ? "Needs a reply" : ""), cell: (c) => (c.waitingSince ? "Needs a reply" : "—") },
     { id: "seen", label: "Last seen", width: 130, sort: (c) => c.lastSeenAt, exportValue: (c) => c.lastSeenAt ?? "", cell: (c) => day(c.lastSeenAt) },
   ];
 
   const pageActions: DataAction<PortalClient>[] = [
+    { label: "Messages", icon: MessagesSquare, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/files?tab=messages`); } },
     { label: "Documents and to-dos", icon: FolderLock, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/files`); } },
     { label: "Edit their page", icon: LayoutGrid, single: true, run: (s) => { router.push(`/dashboard/client-portal/${s[0].id}/layout-editor`); } },
   ];
@@ -112,6 +114,7 @@ export function ClientPortalManager() {
               { id: "all", label: "All", test: () => true },
               { id: "active", label: "Active", test: (c) => c.status === "active" },
               { id: "invited", label: "Invited", test: (c) => c.status === "invited" },
+              { id: "waiting", label: "Needs a reply", test: (c) => Boolean(c.waitingSince) },
               { id: "paused", label: "Paused", test: (c) => c.status === "paused" },
             ]}
             selectFilters={[
@@ -147,6 +150,7 @@ function Status({ c }: { c: PortalClient }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
       <span className={`rounded-full px-2 py-0.5 text-[11px] ${tone}`}>{statusText(c)}</span>
+      {c.waitingSince ? <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 text-[11px] font-medium">Needs a reply</span> : null}
       {c.isTest ? <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">Test</span> : null}
     </span>
   );

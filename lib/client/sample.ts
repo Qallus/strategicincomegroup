@@ -1,7 +1,7 @@
 import "server-only";
 import type { WidgetDataResult } from "@/lib/dashboard/types";
 import { clientArticles, clientEvents } from "./cards";
-import type { ClientDoc, ClientTask, MeetingCard, TeamCard } from "./types";
+import type { ClientDoc, ClientMessage, ClientTask, MeetingCard, TeamCard } from "./types";
 
 // Made-up client for "View as Client". Nothing here reads a client's record;
 // events and articles are the same ones on the public site.
@@ -19,6 +19,10 @@ export function sampleMeeting(): MeetingCard {
   start.setUTCHours(17, 0, 0, 0);
   return { id: NOBODY, reference: "SAMPLE", name: "Annual review", host: "Sample Planner", start: start.toISOString(), end: new Date(+start + 3_600_000).toISOString(), timezone: "America/Phoenix", where: "SIG office", status: "confirmed", upcoming: true, canChange: true, cutoff: days(8).toISOString(), maxAdvanceDays: 60 };
 }
+export const sampleMessages = (): ClientMessage[] => [
+  { id: "1", from: "client", name: SAMPLE_NAME, body: "Is my review still on for next week?", at: days(-1).toISOString(), file: null },
+  { id: "2", from: "staff", name: "Sample CSA", body: "Yes, it is. We look forward to seeing you.", at: days(-0.9).toISOString(), file: null },
+];
 const doc = (id: string, title: string, category: string, from: string, ago: number, isNew = false): ClientDoc => ({ id, title, fileName: `${title}.pdf`, category, size: 480_000, at: days(-ago).toISOString(), from, isNew });
 export const sampleDocs = () => [doc("1", "Quarterly statement", "statements", "SIG", 2, true), doc("2", "Your financial plan", "plan", "SIG", 20), doc("3", "Tax return", "taxes", "You", 30)];
 export const sampleTasks = (): ClientTask[] => [
@@ -32,6 +36,7 @@ export async function samplePortalSeed(): Promise<Record<string, WidgetDataResul
   const [events, articles] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => [])]);
   return {
     "c_team:{}": ok(sampleTeam), "c_meeting:{}": ok(sampleMeeting()), "c_events:{}": ok(events), "c_articles:{}": ok(articles),
+    "c_messages:{}": ok({ unread: 1, last: { name: "Sample CSA", body: sampleMessages()[1].body, at: sampleMessages()[1].at } }),
     "c_tasks:{}": ok(sampleTasks().filter((t) => t.status === "open")), "c_documents:{}": ok(sampleDocs().filter((d) => d.from !== "You")),
   };
 }

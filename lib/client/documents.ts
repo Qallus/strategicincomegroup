@@ -150,6 +150,7 @@ export async function staffUpload(actor: Actor, accountId: string, f: { bytes: U
   const d = await store({ ...f, contactId, source: f.source ?? "staff", by: actor.id });
   ok(await db().from("client_document_shares").insert({ document_id: d.id, contact_id: contactId, shared_by: actor.id }));
   await logClientEvent({ contactId, actorId: actor.id, actorType: "staff", action: "document_shared", details: { document_id: d.id, title: d.title, with: contactId, source: d.source } });
+  return d;
 }
 
 /** Share with, or hide from, the client or one family member. Hiding keeps the file. */

@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { errorMessage } from "@/lib/errors";
 import { notReady, setShare, staffBytes, staffDocs, staffOpen, staffUpload } from "@/lib/client/documents";
+import { loadAccount } from "@/lib/client/admin";
+import { tellClient } from "@/lib/client/notices";
 import { logClientEvent } from "@/lib/client/access";
 import { MAX_FILE } from "@/lib/client/files";
 import { saveTask, setTask, staffTasks } from "@/lib/client/tasks";
@@ -40,14 +42,21 @@ export async function POST(request: Request) {
       const file = form.get("file");
       if (!(file instanceof File)) throw new Error("Please choose a file.");
       await staffUpload(me, String(form.get("id") ?? ""), { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name, title: String(form.get("title") ?? ""), category: String(form.get("category") ?? "") });
+      const { contact_id } = await loadAccount(String(form.get("id") ?? ""));
+      after(() => tellClient(contact_id, "document"));
       return NextResponse.json({ ok: true });
     }
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const s = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
     switch (b.action) {
       case "open": return NextResponse.json({ url: await staffOpen(me, s("id"), s("docId")) }, noStore);
-      case "share": await setShare(me, s("id"), s("docId"), s("contactId"), b.on === true); break;
-      case "task_add": await saveTask(me, s("id"), { title: s("title"), details: s("details"), due: s("due"), wantsFile: b.wantsFile === true }); break;
+      case "share": await setShare(me, s("id"), s("docId"), s("contactId"), b.on === true); if (b.on === true) after(() => tellClient(s("contactId"), "document")); break;
+      case "task_add": {
+        await saveTask(me, s("id"), { title: s("title"), details: s("details"), due: s("due"), wantsFile: b.wantsFile === true });
+        const { contact_id } = await loadAccount(s("id"));
+        after(() => tellClient(contact_id, "task"));
+        break;
+      }
       case "task_set": await setTask(me, s("id"), s("taskId"), s("status")); break;
       case "to_cloud": {
         // Copies the file into the client's own linked folder, as this staff member's Microsoft account.

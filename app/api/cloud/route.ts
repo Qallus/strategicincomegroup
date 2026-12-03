@@ -1,7 +1,9 @@
 import { errorMessage } from "@/lib/errors";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { requireParticipantManager } from "@/lib/user-management/auth";
 import { connectionStatus, disconnect, GraphError } from "@/lib/microsoft/graph";
+import { loadAccount } from "@/lib/client/admin";
+import { tellClient } from "@/lib/client/notices";
 import { staffUpload } from "@/lib/client/documents";
 import { MAX_FILE } from "@/lib/client/files";
 import {
@@ -105,6 +107,8 @@ export async function POST(request: Request) {
         if (!res.ok) throw new GraphError("Couldn't read that file.", 502);
         if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE) throw new GraphError("That file is over 25 MB.", 400);
         await staffUpload(s.actor, need(body.account, "client"), { bytes: new Uint8Array(await res.arrayBuffer()), name: need(body.name, "name"), title: "", category: need(body.category, "category"), source: "cloud" });
+        const { contact_id } = await loadAccount(need(body.account, "client"));
+        after(() => tellClient(contact_id, "document"));
         return NextResponse.json({ ok: true });
       }
       case "link":
