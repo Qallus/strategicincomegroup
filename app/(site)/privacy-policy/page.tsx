@@ -6,7 +6,7 @@ export default function PrivacyPolicyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      effective="March 12, 2026"
+      effective="December 4, 2026"
       intro="Strategic Income Group respects your privacy and is committed to protecting your personal information. This Privacy Policy explains how we collect, use, and protect your information."
       sections={[
         {
