@@ -81,7 +81,7 @@ export function MarketStrip() {
   );
 }
 
-function MarketCard({ q, duplicate }: { q: Quote; duplicate?: boolean }) {
+export function MarketCard({ q, duplicate }: { q: Quote; duplicate?: boolean }) {
   const up = q.change >= 0;
   const Arrow = up ? ArrowUpRight : ArrowDownRight;
   return (

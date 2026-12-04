@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, KeyRound, TrendingUp } from "lucide-react";
+import { MarketCard } from "@/components/public-site/market-strip";
 import { cn } from "@/lib/utils";
 import { widgetRequest, widgetRefreshMs } from "@/lib/dashboard/requests";
 import type { MarketsResult, Quote } from "@/lib/markets/finnhub";
@@ -54,6 +55,24 @@ export function ConnectMarkets() {
   );
 }
 
+/** The homepage's sliding quote cards, kept inside the card. Pauses on hover or keyboard focus; with reduced motion it becomes a row you scroll. */
+function MarketSlider({ quotes }: { quotes: Quote[] }) {
+  return (
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label="Market prices. Focus or hover to pause."
+      className="sig-marquee group relative -mx-4 flex-1 overflow-hidden rounded-none outline-none [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)] focus-visible:ring-2 focus-visible:ring-brand-gold/60"
+    >
+      <ul className="sig-marquee-track flex w-max py-1 group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused]">
+        {quotes.map((q) => <MarketCard key={q.symbol} q={q} />)}
+        {/* Second copy makes the loop seamless; hidden from screen readers. */}
+        {quotes.map((q) => <MarketCard key={`${q.symbol}-dup`} q={q} duplicate />)}
+      </ul>
+    </div>
+  );
+}
+
 export default function MarketsWidget({ widget, preview }: WidgetProps) {
   const client = widget.kind === "c_markets";
   const req = React.useMemo(() => widgetRequest(widget), [widget]);
@@ -73,12 +92,16 @@ export default function MarketsWidget({ widget, preview }: WidgetProps) {
         <WidgetError error={error} status={status} onRetry={refresh} />
       ) : data && !data.configured ? (
         <ConnectMarkets />
+      ) : client && data?.configured && data.quotes.length ? (
+        <MarketSlider quotes={data.quotes} />
       ) : funds.length ? (
         <div className="grid flex-1 grid-cols-3 gap-2">{funds.map((q) => <QuoteChip key={q.symbol} q={q} compact />)}</div>
       ) : (
         <p className="text-xs text-muted-foreground">{!client && data && "error" in data && data.error ? data.error : "Quotes are unavailable right now."}</p>
       )}
-      {client && funds.length ? <p className="text-[11px] text-muted-foreground">Prices of funds that track each index. For information only.</p> : null}
+      {client && data?.configured && data.quotes.length ? (
+        <p className="text-xs text-muted-foreground">ETF cards show a fund that tracks that market. Bitcoin and Ethereum show 24-hour change. Prices may be delayed. For information only, not advice.</p>
+      ) : null}
     </div>
   );
 }

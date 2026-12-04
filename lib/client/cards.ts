@@ -2,7 +2,7 @@ import "server-only";
 import { makeRequest, widgetRequest } from "@/lib/dashboard/requests";
 import type { DashboardLayout, WidgetDataRequest, WidgetDataResult } from "@/lib/dashboard/types";
 import { getAllPosts } from "@/lib/public-site/posts";
-import { getQuotes } from "@/lib/markets/finnhub";
+import { getPublicMarkets } from "@/lib/markets/finnhub";
 import { getWeather } from "@/lib/weather/open-meteo";
 import { clientTeam } from "./data";
 import { clientDocs } from "./documents";
@@ -55,7 +55,8 @@ const LOADERS: Record<string, (who: Who, params: Record<string, unknown>) => Pro
   c_documents: (w) => cardDocs(w.contactId),
   c_events: (w) => clientEvents(w.contactId),
   c_articles: () => clientArticles(),
-  markets: () => getQuotes(),
+  // The same list as the homepage strip.
+  markets: () => getPublicMarkets(),
   weather: (_w, p) => getWeather(WEATHER_PLACES.find((x) => x === p.location) ?? "phoenix"),
 };
 
@@ -84,7 +85,7 @@ export async function seedFor(who: Who, layout: DashboardLayout, { skipPublic = 
 }
 /** Weather and markets for pages that don't load their own data. */
 export async function publicSeed(): Promise<Record<string, WidgetDataResult>> {
-  const [markets, all] = await Promise.all([getQuotes().catch(() => null), Promise.all(WEATHER_PLACES.map((p) => getWeather(p).then((data): [string, WidgetDataResult] => [makeRequest("weather", { location: p }).id, { ok: true, data }]).catch(() => null)))]);
+  const [markets, all] = await Promise.all([getPublicMarkets().catch(() => null), Promise.all(WEATHER_PLACES.map((p) => getWeather(p).then((data): [string, WidgetDataResult] => [makeRequest("weather", { location: p }).id, { ok: true, data }]).catch(() => null)))]);
   return { ...Object.fromEntries(all.filter((x) => x !== null)), ...(markets ? { [makeRequest("markets").id]: { ok: true as const, data: markets } } : {}) };
 }
 
