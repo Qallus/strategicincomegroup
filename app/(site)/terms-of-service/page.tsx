@@ -6,7 +6,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      effective="November 19, 2026"
+      effective="December 4, 2026"
       intro="Welcome to Strategic Income Group! These Terms are governed by the laws of the State of Arizona, without regard to its conflict of law principles. Any disputes arising from these Terms or your use of our services shall be resolved in the state or federal courts located in Maricopa County, Arizona."
       sections={[
         {
@@ -43,7 +43,7 @@ export default function TermsPage() {
         {
           heading: "6. Disclaimer of Warranties",
           paragraphs: [
-            "Our services are provided \"as is\" without warranties of any kind. We do not guarantee the accuracy or reliability of any financial or investment information provided.",
+            "Our services are provided “as is” without warranties of any kind. We do not guarantee the accuracy or reliability of any financial or investment information provided.",
           ],
         },
         {
