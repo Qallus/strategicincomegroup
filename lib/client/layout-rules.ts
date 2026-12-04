@@ -29,6 +29,8 @@ export function fallbackLayout(): DashboardLayout {
   };
 }
 export const FALLBACK_LOCKED = ["c_planner"];
+/** Always on a client's page, even one they built. They can still close it with its X. */
+export const ALWAYS_KEPT = "c_get_started";
 
 export const cleanLocked = (raw: unknown): string[] =>
   Array.isArray(raw) ? [...new Set(raw.filter((k): k is string => typeof k === "string" && CLIENT_KINDS.includes(k)))] : [];
@@ -47,6 +49,7 @@ export function cleanLayout(raw: unknown, locked: string[]): DashboardLayout {
     if (first) first.widgets.unshift(...missing);
     else l.rows.unshift({ id: "locked_row", kind: "cards", title: "From SIG", hidden: false, collapsed: false, widgets: missing });
   }
+  if (!have.has(ALWAYS_KEPT)) l.rows.unshift({ id: "c_begin", kind: "strip", title: "Get started", hidden: false, collapsed: false, widgets: [makeWidget(ALWAYS_KEPT, "l", "c_begin_c_get_started")] });
   return l;
 }
 

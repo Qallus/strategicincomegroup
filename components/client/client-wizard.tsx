@@ -5,6 +5,7 @@ import { ArrowLeft, Check, LayoutDashboard, Wand2 } from "lucide-react";
 import { ResponsiveDialog } from "@/components/dashboard/responsive-panel";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ALWAYS_KEPT } from "@/lib/client/layout-rules";
 import { widgetsFor } from "@/lib/dashboard/registry";
 import type { DashboardLayout, DashboardViewer } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,7 @@ export function ClientWizard({ open, onOpenChange, viewer, layout, locked, onDef
     setStep("choose");
     setOwn(false);
     const now = start.current;
-    setPicked(new Set([...now.locked, ...now.layout.rows.filter((r) => !r.hidden).flatMap((r) => r.widgets.filter((w) => !w.hidden).map((w) => w.kind))]));
+    setPicked(new Set([...now.locked, ALWAYS_KEPT, ...now.layout.rows.filter((r) => !r.hidden).flatMap((r) => r.widgets.filter((w) => !w.hidden).map((w) => w.kind))]));
   }, [open]);
   const toggle = (kind: string, on: boolean) => setPicked((s) => {
     const n = new Set(s);
@@ -72,11 +73,11 @@ export function ClientWizard({ open, onOpenChange, viewer, layout, locked, onDef
         <div className="space-y-3">
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setPicked(new Set(cards.map((c) => c.kind)))}>Pick all</Button>
-            <Button variant="outline" size="sm" onClick={() => setPicked(new Set(locked))}>Clear all</Button>
+            <Button variant="outline" size="sm" onClick={() => setPicked(new Set([...locked, ALWAYS_KEPT]))}>Clear all</Button>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {cards.map((d) => {
-              const keep = locked.includes(d.kind);
+              const keep = locked.includes(d.kind) || d.kind === ALWAYS_KEPT;
               const on = keep || picked.has(d.kind);
               return (
                 <label key={d.kind} className={cn("flex items-start gap-3 rounded-xl border p-3 transition", keep ? "opacity-70" : "cursor-pointer", on ? "border-brand-gold/60 bg-brand-gold/[0.06]" : "border-border hover:border-brand-gold/40")}>

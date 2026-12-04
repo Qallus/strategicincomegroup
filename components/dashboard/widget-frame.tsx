@@ -188,7 +188,7 @@ export function WidgetFrame({
               {widget.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           ) : null}
-          {locked ? null : <button type="button" onClick={onRemove} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Remove ${def.title}`}>
+          {locked || (viewer.isClient && widget.kind === "c_get_started") ? null : <button type="button" onClick={onRemove} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Remove ${def.title}`}>
             <Trash2 className="h-3.5 w-3.5" />
           </button>}
         </div>

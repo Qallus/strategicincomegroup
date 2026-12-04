@@ -110,7 +110,8 @@ export function DashboardRowView({
 
   // A row holding a locked card can't be hidden or deleted (the server checks too).
   const dash = useOptionalDashboard();
-  const fixed = Boolean(dash && !dash.toggleLock && row.widgets.some((w) => dash.locked.includes(w.kind)));
+  // Rows with a locked card, and a client's Get started row, can't be removed.
+  const fixed = Boolean(dash && !dash.toggleLock && row.widgets.some((w) => dash.locked.includes(w.kind) || (viewer.isClient && w.kind === "c_get_started")));
 
   if (row.hidden && !customizing) return null;
 
