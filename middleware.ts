@@ -150,7 +150,7 @@ export const config = {
     // middleware, which broke larger files. The client ones check the login themselves
     // (requireClient) and refuse staff. The staff ones must call refusePreview
     // (lib/auth/look-only.ts) first in every handler that isn't a GET, then check the login
-    // before reading the body.
-    "/((?!api/client/(?:documents|messages|photo)$|api/admin/(?:uploads|client-portal/files|client-portal/messages|media-assets/upload|ai-agent/training-docs|contacts/import|email/manual|sms/import-csv)$|api/(?:direct-messages/upload|me/avatar|me/employee-profile/upload|workspace/transcribe)$|_next/static|_next/image|favicon.ico|favicon.svg|\\.well-known/workflow|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // before reading the body. The public form has no login, so it limits the body size itself.
+    "/((?!api/client/(?:documents|messages|photo)$|api/admin/(?:uploads|client-portal/files|client-portal/messages|media-assets/upload|ai-agent/training-docs|contacts/import|email/manual|sms/import-csv)$|api/(?:public/forms|direct-messages/upload|me/avatar|me/employee-profile/upload|workspace/transcribe)$|_next/static|_next/image|favicon.ico|favicon.svg|\\.well-known/workflow|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

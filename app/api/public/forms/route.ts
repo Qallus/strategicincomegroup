@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { refusePreview } from "@/lib/auth/look-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formTypeLabel } from "@/lib/forms/types";
 import { insertWithAttribution, sanitizeAttribution } from "@/lib/analytics/attribution";
-import { checkAttachment, removeAttachments, uploadAttachments, type Attachment, type AttachmentKind } from "@/lib/forms/attachments";
+import { MAX_ATTACHMENT_BYTES, checkAttachment, removeAttachments, uploadAttachments, type Attachment, type AttachmentKind } from "@/lib/forms/attachments";
 
 // Public website forms: contact, newsletter sign-up and career interest.
 // Submissions land in form_submissions for the dashboard's Form Submissions inbox.
@@ -14,21 +15,49 @@ const clip = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 
 const FILE_KINDS: AttachmentKind[] = ["resume", "coverLetter", "signature"];
 
+// Anyone can post here, so never hold more than a full application: three files plus the answers.
+const MAX_FORM = MAX_ATTACHMENT_BYTES * 3 + 1_000_000;
+const MAX_JSON = 1_000_000;
+
+/** The body as a Response that can be parsed, or null when it is over the limit. Counts bytes as they arrive. */
+async function readBody(request: Request, limit: number): Promise<Response | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > limit) return null;
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value as Uint8Array<ArrayBuffer>);
+  }
+  return new Response(new Blob(chunks), { headers: { "content-type": request.headers.get("content-type") ?? "" } });
+}
+
 export async function POST(request: Request) {
+  const refused = await refusePreview({ open: true });
+  if (refused) return refused;
   // JSON, or multipart when files are attached: the fields as JSON in "data", plus the
   // optional files "resume", "coverLetter" and "signature" (careers forms only).
   let body: Record<string, unknown>;
   const files: { kind: AttachmentKind; file: File }[] = [];
   try {
-    if ((request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
-      const fd = await request.formData();
+    const multipart = (request.headers.get("content-type") ?? "").includes("multipart/form-data");
+    const sent = await readBody(request, multipart ? MAX_FORM : MAX_JSON);
+    if (!sent) return NextResponse.json({ error: multipart ? "Your files are too large. Each one can be up to 10 MB." : "That message is too long." }, { status: 413 });
+    if (multipart) {
+      const fd = await sent.formData();
       body = JSON.parse(String(fd.get("data") ?? "{}"));
       for (const kind of FILE_KINDS) {
         const f = fd.get(kind);
         if (f instanceof File && f.size > 0) files.push({ kind, file: f });
       }
     } else {
-      body = await request.json();
+      body = await sent.json();
     }
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
