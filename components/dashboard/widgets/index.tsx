@@ -18,12 +18,14 @@ const Markets = d(() => import("./markets"));
 
 export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   get_started: d(() => import("./get-started")),
+  c_get_started: d(() => import("./get-started")),
   search: d(() => import("./search")),
   clock: d(() => import("./clock")),
   weather: d(() => import("./weather")),
   c_weather: d(() => import("./weather")),
   c_features: d(() => import("./search")),
   markets: Markets,
+  c_markets: Markets,
   ticker: d(() => import("./ticker")),
   notifications: d(() => import("./notifications")),
   alerts: d(() => import("./alerts")),

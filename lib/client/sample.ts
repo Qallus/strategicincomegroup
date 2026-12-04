@@ -1,7 +1,8 @@
 import "server-only";
 import type { WidgetDataResult } from "@/lib/dashboard/types";
 import { PHASES, SOLUTIONS } from "@/lib/public-site/site-data";
-import { clientArticles, clientEvents, weatherSeed } from "./cards";
+import { clientArticles, clientEvents, publicSeed } from "./cards";
+import { SAMPLE_START } from "./start";
 import type { AlertSettings } from "./alert-topics";
 import type { ClientDoc, ClientMessage, ClientProfile, ClientTask, MeetingCard, PlanPage, TeamCard } from "./types";
 
@@ -46,9 +47,9 @@ export const samplePlan = (): PlanPage => ({
 
 export async function samplePortalSeed(): Promise<Record<string, WidgetDataResult>> {
   const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
-  const [events, articles, weather] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => []), weatherSeed()]);
+  const [events, articles, live] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => []), publicSeed()]);
   return {
-    ...weather,
+    ...live, "c_start:{}": ok(SAMPLE_START),
     "c_team:{}": ok(sampleTeam), "c_meeting:{}": ok(sampleMeeting()), "c_events:{}": ok(events), "c_articles:{}": ok(articles),
     "c_messages:{}": ok({ unread: 1, last: { name: "Sample CSA", body: sampleMessages()[1].body, at: sampleMessages()[1].at } }),
     "c_review:{}": ok({ next: date(45) }),

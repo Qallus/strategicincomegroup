@@ -2,6 +2,7 @@ import "server-only";
 import { makeRequest, widgetRequest } from "@/lib/dashboard/requests";
 import type { DashboardLayout, WidgetDataRequest, WidgetDataResult } from "@/lib/dashboard/types";
 import { getAllPosts } from "@/lib/public-site/posts";
+import { getQuotes } from "@/lib/markets/finnhub";
 import { getWeather } from "@/lib/weather/open-meteo";
 import { clientTeam } from "./data";
 import { clientDocs } from "./documents";
@@ -10,6 +11,7 @@ import { pagesOff } from "./layouts";
 import { clientThread, unreadForClient } from "./messages";
 import { nextMeeting } from "./meetings";
 import { reviewCard } from "./plan";
+import { SAMPLE_START, clientStart } from "./start";
 import { WEATHER_PLACES } from "./widgets";
 import { clientTasks } from "./tasks";
 import type { ArticleCard, ClientTask, DocCard, EventCard, MessageCard, TeamCard } from "./types";
@@ -42,7 +44,9 @@ async function cardMessages(w: Who): Promise<MessageCard> {
   return { unread, last: m ? { name: m.from === "client" ? "You" : m.name, body: (m.body || "Sent a file").slice(0, 140), at: m.at } : null };
 }
 
+const PUBLIC_KEYS = ["weather", "markets"];
 const LOADERS: Record<string, (who: Who, params: Record<string, unknown>) => Promise<unknown>> = {
+  c_start: (w) => clientStart(w.contactId),
   c_team: (w) => clientTeam(w.contactId),
   c_meeting: (w) => nextMeeting(w.contactId),
   c_messages: cardMessages,
@@ -51,6 +55,7 @@ const LOADERS: Record<string, (who: Who, params: Record<string, unknown>) => Pro
   c_documents: (w) => cardDocs(w.contactId),
   c_events: (w) => clientEvents(w.contactId),
   c_articles: () => clientArticles(),
+  markets: () => getQuotes(),
   weather: (_w, p) => getWeather(WEATHER_PLACES.find((x) => x === p.location) ?? "phoenix"),
 };
 
@@ -70,14 +75,17 @@ export async function runClientRequests(who: Who, requests: WidgetDataRequest[])
   return out;
 }
 
-/** skipWeather: the live page loads it after it opens, so a slow weather service never holds up a client. */
-export async function seedFor(who: Who, layout: DashboardLayout, { skipWeather = false } = {}) {
-  return runClientRequests(who, layout.rows.flatMap((r) => r.widgets.map(widgetRequest)).filter((r): r is WidgetDataRequest => Boolean(r) && !(skipWeather && r!.key === "weather")));
+/** Weather and markets only, for previews: nothing here reads a client's record. */
+export const runPublicRequests = (requests: WidgetDataRequest[]) => runClientRequests({ contactId: NOBODY }, requests.filter((r) => PUBLIC_KEYS.includes(r?.key)));
+
+/** skipPublic: the live page loads weather and markets after it opens, so a slow service never holds up a client. */
+export async function seedFor(who: Who, layout: DashboardLayout, { skipPublic = false } = {}) {
+  return runClientRequests(who, layout.rows.flatMap((r) => r.widgets.map(widgetRequest)).filter((r): r is WidgetDataRequest => Boolean(r) && !(skipPublic && PUBLIC_KEYS.includes(r!.key))));
 }
-/** Weather for pages that don't load their own data. */
-export async function weatherSeed(): Promise<Record<string, WidgetDataResult>> {
-  const all = await Promise.all(WEATHER_PLACES.map((p) => getWeather(p).then((data): [string, WidgetDataResult] => [makeRequest("weather", { location: p }).id, { ok: true, data }]).catch(() => null)));
-  return Object.fromEntries(all.filter((x) => x !== null));
+/** Weather and markets for pages that don't load their own data. */
+export async function publicSeed(): Promise<Record<string, WidgetDataResult>> {
+  const [markets, all] = await Promise.all([getQuotes().catch(() => null), Promise.all(WEATHER_PLACES.map((p) => getWeather(p).then((data): [string, WidgetDataResult] => [makeRequest("weather", { location: p }).id, { ok: true, data }]).catch(() => null)))]);
+  return { ...Object.fromEntries(all.filter((x) => x !== null)), ...(markets ? { [makeRequest("markets").id]: { ok: true as const, data: markets } } : {}) };
 }
 
 const NOBODY = "00000000-0000-0000-0000-000000000000";
@@ -88,6 +96,6 @@ export async function sampleSeed(): Promise<Record<string, WidgetDataResult>> {
     { role: "csa", name: "Their CSA", title: "Client service associate", photo: null, phone: null, email: null, bookingHref: null },
   ];
   const ok = (data: unknown): WidgetDataResult => ({ ok: true, data });
-  const [events, articles, weather] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => []), weatherSeed()]);
-  return { ...weather, "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_messages:{}": ok({ unread: 0, last: null }), "c_review:{}": ok({ next: null }), "c_tasks:{}": ok([]), "c_documents:{}": ok([]), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
+  const [events, articles, live] = await Promise.all([clientEvents(NOBODY).catch(() => []), clientArticles().catch(() => []), publicSeed()]);
+  return { ...live, "c_start:{}": ok(SAMPLE_START), "c_team:{}": ok(team), "c_meeting:{}": ok(null), "c_messages:{}": ok({ unread: 0, last: null }), "c_review:{}": ok({ next: null }), "c_tasks:{}": ok([]), "c_documents:{}": ok([]), "c_events:{}": ok(events), "c_articles:{}": ok(articles) };
 }

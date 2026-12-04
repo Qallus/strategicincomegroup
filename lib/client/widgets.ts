@@ -1,4 +1,4 @@
-import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, CloudSun, Compass, FileText, Handshake, Layers, LayoutGrid, ListChecks, MapPin, MessagesSquare, Sparkles, Users } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, CloudSun, Compass, FileText, Handshake, Layers, LayoutGrid, ListChecks, MapPin, MessagesSquare, Rocket, Sparkles, TrendingUp, Users } from "lucide-react";
 import type { WidgetDef } from "@/lib/dashboard/registry";
 
 // Cards for the client portal.
@@ -6,12 +6,14 @@ export const WEATHER_PLACES = ["phoenix", "chandler", "peoria"] as const;
 const card = (d: Omit<WidgetDef, "category" | "access" | "singleton">): WidgetDef => ({ ...d, category: "client", access: "client", singleton: true });
 
 export const CLIENT_WIDGETS: WidgetDef[] = [
+  card({ kind: "c_get_started", title: "Get started", description: "The steps to set up your portal, and how far along you are.", icon: Rocket, sizes: ["l"], defaultSize: "l", dataKey: "c_start" }),
   card({ kind: "c_features", title: "All features", description: "Find and open any page.", icon: LayoutGrid, sizes: ["m", "l"], defaultSize: "m" }),
   card({
     kind: "c_weather", title: "Weather", description: "The weather now, and the next three days.", icon: CloudSun, sizes: ["s", "m", "l"], defaultSize: "m", dataKey: "weather",
     defaultSettings: { location: "phoenix" },
     settings: [{ key: "location", label: "Location", type: "select", options: WEATHER_PLACES.map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) })) }],
   }),
+  card({ kind: "c_markets", title: "Markets", description: "Dow, NASDAQ and S&P 500, shown through funds that track them.", icon: TrendingUp, sizes: ["m", "l"], defaultSize: "m", dataKey: "markets" }),
   card({ kind: "c_welcome", title: "Welcome", description: "A short hello from SIG.", icon: Sparkles, sizes: ["m", "l"], defaultSize: "l" }),
   card({ kind: "c_planner", title: "My planner", description: "Your planner, with a button to book a meeting.", icon: Handshake, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),
   card({ kind: "c_team", title: "My team", description: "Everyone at SIG who looks after you.", icon: Users, sizes: ["m", "l"], defaultSize: "m", dataKey: "c_team" }),

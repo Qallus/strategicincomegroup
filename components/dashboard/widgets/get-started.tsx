@@ -37,8 +37,10 @@ function Ring({ value, total }: { value: number; total: number }) {
 
 export default function GetStartedWidget({ widget, preview }: WidgetProps) {
   const dash = useOptionalDashboard();
+  const client = widget.kind === "c_get_started";
+  const off = preview || dash?.readOnly;
   const req = React.useMemo(() => widgetRequest(widget), [widget]);
-  const { data, error, status, loading, refresh } = useWidgetData<Data>(req, { refreshMs: preview ? 0 : widgetRefreshMs(widget) });
+  const { data, error, status, loading, refresh } = useWidgetData<Data>(req, { refreshMs: preview || client ? 0 : widgetRefreshMs(widget) });
 
   const act = (item: ChecklistItem) => {
     if (item.action === "wizard") dash?.openWizard();
@@ -55,8 +57,8 @@ export default function GetStartedWidget({ widget, preview }: WidgetProps) {
           </span>
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold">Get started</p>
-          <p className="text-xs text-muted-foreground">{data && data.done === data.total ? "You're all set." : "A few steps to set up SIG for you."}</p>
+          <p className={cn("font-semibold", client ? "text-base" : "text-sm")}>Get started</p>
+          <p className={cn("text-muted-foreground", client ? "text-sm" : "text-xs")}>{data && data.done === data.total ? "You're all set." : client && data ? `${Math.round((data.done / data.total) * 100)}% complete` : "A few steps to set up SIG for you."}</p>
         </div>
       </div>
 
@@ -80,19 +82,20 @@ export default function GetStartedWidget({ widget, preview }: WidgetProps) {
                     {item.done ? <Check className="h-3.5 w-3.5" /> : null}
                   </span>
                   <span className="min-w-0 text-left">
-                    <span className={cn("block truncate text-xs font-semibold", item.done && "text-muted-foreground line-through decoration-muted-foreground/40")}>{item.label}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">{item.detail}</span>
+                    <span className={cn("block truncate font-semibold", client ? "text-sm" : "text-xs", item.done && "text-muted-foreground line-through decoration-muted-foreground/40")}>{item.label}</span>
+                    <span className={cn("block truncate text-muted-foreground", client ? "text-xs" : "text-[11px]")} title={item.detail}>{item.detail}</span>
+                    {item.done ? <span className="sr-only">Done</span> : null}
                   </span>
                   {!item.done ? <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
                 </>
               );
-              const cls = "flex w-56 shrink-0 snap-start items-center gap-2.5 rounded-xl border border-border/70 bg-background/70 px-3 py-2 backdrop-blur transition hover:border-brand-gold/50";
+              const cls = cn("flex w-56 shrink-0 snap-start items-center gap-2.5 rounded-xl border border-border/70 bg-background/70 px-3 py-2 backdrop-blur transition hover:border-brand-gold/50", client && "min-h-14 w-72");
               return (
                 <li key={item.key}>
                   {item.href && !preview ? (
                     <Link href={item.href} className={cls}>{inner}</Link>
                   ) : (
-                    <button type="button" disabled={preview} onClick={() => act(item)} className={cls}>{inner}</button>
+                    <button type="button" disabled={off} onClick={() => act(item)} className={cls}>{inner}</button>
                   )}
                 </li>
               );
@@ -104,18 +107,18 @@ export default function GetStartedWidget({ widget, preview }: WidgetProps) {
       <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
-          disabled={preview}
+          disabled={off}
           onClick={() => dash?.openWizard()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-navy/90 dark:bg-brand-gold dark:text-brand-navy-deep"
+          className={cn("inline-flex items-center gap-1.5 rounded-xl bg-brand-navy px-3 font-semibold text-white shadow-sm transition hover:bg-brand-navy/90 dark:bg-brand-gold dark:text-brand-navy-deep", client ? "h-11 text-sm" : "h-9 text-xs")}
         >
           <Wand2 className="h-3.5 w-3.5" aria-hidden /> Personalize
         </button>
-        {!preview ? (
+        {!off && !(client && dash?.locked.includes(widget.kind)) ? (
           <button
             type="button"
-            onClick={() => dash?.dismissGetStarted()}
+            onClick={() => (client ? dash?.hideWidget(widget.id) : dash?.dismissGetStarted())}
             className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground sm:static"
-            aria-label="Dismiss the Get started checklist"
+            aria-label={client ? "Hide Get started" : "Dismiss the Get started checklist"}
           >
             <X className="h-4 w-4" />
           </button>

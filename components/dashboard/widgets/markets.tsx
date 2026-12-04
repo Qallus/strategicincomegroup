@@ -39,6 +39,7 @@ export function MarketStatus({ open }: { open: boolean }) {
 
 export function ConnectMarkets() {
   const dash = useOptionalDashboard();
+  if (dash?.viewer.isClient) return <p className="text-sm text-muted-foreground">Market prices aren&rsquo;t available right now.</p>;
   return (
     <div className="flex h-full flex-col items-start justify-center gap-2 text-xs text-muted-foreground">
       <p className="font-medium text-foreground">Live quotes need a market data key.</p>
@@ -54,8 +55,10 @@ export function ConnectMarkets() {
 }
 
 export default function MarketsWidget({ widget, preview }: WidgetProps) {
+  const client = widget.kind === "c_markets";
   const req = React.useMemo(() => widgetRequest(widget), [widget]);
-  const { data, error, status, loading, refresh } = useWidgetData<MarketsResult>(req, { refreshMs: preview ? 0 : widgetRefreshMs(widget) });
+  // A client's page never refreshes on a timer: that would keep a login alive.
+  const { data, error, status, loading, refresh } = useWidgetData<MarketsResult>(req, { refreshMs: preview || client ? 0 : widgetRefreshMs(widget) });
   const funds = data?.configured ? data.quotes.filter((q) => ["DIA", "QQQ", "SPY"].includes(q.symbol)) : [];
 
   return (
@@ -73,8 +76,9 @@ export default function MarketsWidget({ widget, preview }: WidgetProps) {
       ) : funds.length ? (
         <div className="grid flex-1 grid-cols-3 gap-2">{funds.map((q) => <QuoteChip key={q.symbol} q={q} compact />)}</div>
       ) : (
-        <p className="text-xs text-muted-foreground">{data && "error" in data && data.error ? data.error : "Quotes are unavailable right now."}</p>
+        <p className="text-xs text-muted-foreground">{!client && data && "error" in data && data.error ? data.error : "Quotes are unavailable right now."}</p>
       )}
+      {client && funds.length ? <p className="text-[11px] text-muted-foreground">Prices of funds that track each index. For information only.</p> : null}
     </div>
   );
 }

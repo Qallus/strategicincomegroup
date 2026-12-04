@@ -43,11 +43,14 @@ import type { DashboardLayout, DashboardPrefs, DashboardRow, DashboardView, Dash
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DashboardDataProvider } from "./use-widget-data";
+import { DashboardDataProvider, useDataStore } from "./use-widget-data";
 import { DashboardActionsProvider, type ClientCanvas, type DashboardActions } from "./dashboard-context";
 import { DashboardRowView, type RowOps } from "./dashboard-row";
 import { AddCardSheet } from "./add-card-sheet";
 import { GetStartedWizard } from "./get-started-wizard";
+import { ClientWizard } from "@/components/client/client-wizard";
+import { layoutFrom } from "@/lib/client/layout-rules";
+import { makeRequest } from "@/lib/dashboard/requests";
 import { AllFeaturesSheet } from "./all-features-sheet";
 import { CommandSearch } from "./command-search";
 import { PostUpdateDialog } from "./post-update-dialog";
@@ -74,6 +77,7 @@ export function DashboardCanvas({ viewer, initialPrefs, seed, client }: { viewer
 
 function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; initialPrefs: DashboardPrefs; client?: ClientCanvas }) {
   const token = useDashboardActionToken();
+  const store = useDataStore();
   const [layout, setLayout] = React.useState<DashboardLayout>(initialPrefs.layout);
   const [customizing, setCustomizing] = React.useState(client?.mode === "edit");
   const [locked, setLocked] = React.useState<string[]>(client?.locked ?? []);
@@ -126,7 +130,11 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
       });
       if (client) {
         const j = (await res.json().catch(() => ({}))) as { version?: number; error?: string };
-        if (res.ok && typeof j.version === "number") version.current = j.version;
+        if (res.ok && typeof j.version === "number") {
+          // Their first change ticks "Make this page yours".
+          if (version.current === 0 && client.mode === "client") store.request(makeRequest("c_start"), { force: true });
+          version.current = j.version;
+        }
         setSaveError(res.ok ? "" : j.error ?? "That change wasn't saved. Please refresh the page.");
       }
       setSave(res.ok ? "saved" : "error");
@@ -135,7 +143,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
     } finally {
       busy.current = false;
     }
-  }, [token, client, readOnly, trying, layoutUrl]);
+  }, [token, client, readOnly, trying, layoutUrl, store]);
 
   const update = React.useCallback(
     (fn: (l: DashboardLayout) => DashboardLayout, opts: { immediate?: boolean } = {}) => {
@@ -195,6 +203,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
       addCard: (rowId) => setAddCard({ open: true, rowId }),
       widgetSize: (id, size: WidgetSize) => update((l) => mapWidgets(l, (w) => (w.id === id ? { ...w, size } : w))),
       widgetSettings: (id, patch: WidgetSettings) => update((l) => mapWidgets(l, (w) => (w.id === id ? { ...w, settings: { ...w.settings, ...patch } } : w))),
+      widgetHidden: (id, hidden) => update((l) => mapWidgets(l, (w) => (w.id === id ? { ...w, hidden } : w))),
       widgetRemove: (id) => update((l) => mapWidgets(l, (w) => (w.id === id ? null : w))),
     }),
     [update],
@@ -239,6 +248,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
       version.current = j.version ?? 0;
       setLocked(j.locked ?? []);
       setLayout(j.layout);
+      if (client?.mode === "client") store.request(makeRequest("c_start"), { force: true });
       setSaveError("");
       setSave("saved");
     } catch (e) {
@@ -276,6 +286,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
       updateSettings: ops.widgetSettings,
       removeWidget: ops.widgetRemove,
       dismissGetStarted,
+      hideWidget: (id) => ops.widgetHidden(id, true),
       whatsNewVersion,
       bumpWhatsNew: () => setWhatsNewVersion((v) => v + 1),
       locked,
@@ -379,6 +390,8 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
 
   const visibleRows = layout.rows;
   const hiddenRows = layout.rows.filter((r) => r.hidden);
+  const hiddenCards = client ? layout.rows.filter((r) => !r.hidden).flatMap((r) => r.widgets.filter((w) => w.hidden)) : [];
+  const ownPage = client?.mode === "client" || trying;
   const empty = layout.rows.every((r) => r.widgets.length === 0);
   const firstName = viewer.firstName;
 
@@ -422,6 +435,7 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
               </DropdownMenuTrigger>
               {client ? (
                 <DropdownMenuContent align="end" className="w-56">
+                  {ownPage ? <DropdownMenuItem onSelect={() => setWizard(true)}><Wand2 aria-hidden /> Choose my page</DropdownMenuItem> : null}
                   <DropdownMenuItem onSelect={() => setConfirm({ kind: "reset" })}><RotateCcw aria-hidden /> {client.resetLabel}</DropdownMenuItem>
                   {client.mode === "edit" ? null : <DropdownMenuItem onSelect={() => setFeatures(true)}><LayoutGrid aria-hidden /> All features</DropdownMenuItem>}
                 </DropdownMenuContent>
@@ -497,12 +511,17 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
           </DragOverlay>
         </DndContext>
 
-        {hiddenRows.length && !customizing && !readOnly ? (
+        {hiddenRows.length + hiddenCards.length && !customizing && !readOnly ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
-            <span>Hidden rows:</span>
+            <span>{client ? "Hidden. Press to show:" : "Hidden rows:"}</span>
             {hiddenRows.map((r) => (
               <button key={r.id} type="button" onClick={() => ops.setHidden(r.id, false)} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 font-medium text-foreground transition hover:border-brand-gold/50">
                 <Eye className="h-3 w-3" aria-hidden /> {r.title}
+              </button>
+            ))}
+            {hiddenCards.map((w) => (
+              <button key={w.id} type="button" onClick={() => ops.widgetHidden(w.id, false)} aria-label={`Show ${WIDGET_MAP[w.kind]?.title ?? "card"}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-sm font-medium text-foreground transition hover:border-brand-gold/50">
+                <Eye className="h-3.5 w-3.5" aria-hidden /> {WIDGET_MAP[w.kind]?.title ?? "Card"}
               </button>
             ))}
           </div>
@@ -511,6 +530,13 @@ function Canvas({ viewer, initialPrefs, client }: { viewer: DashboardViewer; ini
 
       <AddCardSheet open={addCard.open} onOpenChange={(v) => setAddCard((s) => ({ ...s, open: v }))} viewer={viewer} layout={layout} targetRowId={addCard.rowId} onAdd={addWidget} />
       {pages && client?.mode !== "edit" ? <AllFeaturesSheet open={features} onOpenChange={setFeatures} permissions={[]} features={pages} /> : null}
+      {ownPage ? (
+        <ClientWizard
+          open={wizard} onOpenChange={setWizard} viewer={viewer} layout={layout} locked={locked}
+          onDefault={() => void resetClient()}
+          onCreate={(kinds) => update((l) => layoutFrom(kinds, locked, l.view), { immediate: true })}
+        />
+      ) : null}
       {client ? null : <><GetStartedWizard open={wizard} onOpenChange={setWizard} viewer={viewer} onCreate={applyLayout} />
       <AllFeaturesSheet open={features} onOpenChange={setFeatures} permissions={viewer.permissions} />
       <CommandSearch

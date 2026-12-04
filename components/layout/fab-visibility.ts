@@ -17,10 +17,13 @@ import * as React from "react";
 const KEY = "sig.fab.visible";
 const EVENT = "sig:fab-visibility";
 
-function read(): boolean {
+/** The help button in the client portal has its own setting. */
+export const CLIENT_FAB = "sig.client.fab.visible";
+
+function read(key: string): boolean {
   try {
     // Default ON — absence of the key means "never touched it".
-    return window.localStorage.getItem(KEY) !== "0";
+    return window.localStorage.getItem(key) !== "0";
   } catch {
     // Private mode / blocked storage: fall back to showing it.
     return true;
@@ -28,13 +31,13 @@ function read(): boolean {
 }
 
 /** Set the preference from outside React (rare — prefer the hook's setter). */
-export function setFabVisible(next: boolean): void {
+export function setFabVisible(next: boolean, key = KEY): void {
   try {
-    window.localStorage.setItem(KEY, next ? "1" : "0");
+    window.localStorage.setItem(key, next ? "1" : "0");
   } catch {
     /* the in-memory broadcast below still works for this session */
   }
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: next }));
+  window.dispatchEvent(new CustomEvent(EVENT + key, { detail: next }));
 }
 
 export type FabVisibility = {
@@ -44,32 +47,32 @@ export type FabVisibility = {
   setVisible: (next: boolean) => void;
 };
 
-export function useFabVisible(): FabVisibility {
+export function useFabVisible(key = KEY): FabVisibility {
   // Starts as null so nothing renders in the wrong state on the first paint.
   // A button that appears a frame late is much better than one the user hid
   // flashing back in on every navigation.
   const [visible, setVisible] = React.useState<boolean | null>(null);
 
   React.useEffect(() => {
-    setVisible(read());
+    setVisible(read(key));
 
     const onBroadcast = (event: Event) => setVisible((event as CustomEvent<boolean>).detail);
     const onStorage = (event: StorageEvent) => {
-      if (event.key === KEY) setVisible(read());
+      if (event.key === key) setVisible(read(key));
     };
 
-    window.addEventListener(EVENT, onBroadcast);
+    window.addEventListener(EVENT + key, onBroadcast);
     window.addEventListener("storage", onStorage);
     return () => {
-      window.removeEventListener(EVENT, onBroadcast);
+      window.removeEventListener(EVENT + key, onBroadcast);
       window.removeEventListener("storage", onStorage);
     };
-  }, []);
+  }, [key]);
 
   const set = React.useCallback((next: boolean) => {
     setVisible(next);
-    setFabVisible(next);
-  }, []);
+    setFabVisible(next, key);
+  }, [key]);
 
   return { visible, ready: visible !== null, setVisible: set };
 }

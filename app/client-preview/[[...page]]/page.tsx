@@ -33,7 +33,7 @@ async function overview(off: string[]) {
       viewer={clientViewer(SAMPLE_NAME)}
       initialPrefs={{ layout: l.layout, whatsNewDismissed: [], getStartedDismissed: true, customized: false }}
       seed={seed}
-      client={{ mode: "try", base: "/client-preview", pagesOff: off, layoutUrl: "", dataUrl: null, version: 0, locked: l.locked, resetLabel: "Reset my page", resetText: "Your changes are removed and you see the page SIG set up for you." }}
+      client={{ mode: "try", base: "/client-preview", pagesOff: off, layoutUrl: "", dataUrl: "/api/client-preview/data", version: 0, locked: l.locked, resetLabel: "Reset my page", resetText: "Your changes are removed and you see the page SIG set up for you." }}
     />
   );
 }
@@ -64,7 +64,7 @@ export default async function ClientPreviewPage({ params }: { params: Promise<{ 
       tools={<ViewAsMenu role={ROLES.CLIENT} />}
       banner={<ViewAsBanner role={ROLES.CLIENT}>{found || own ? "Sample client. Buttons are off." : "Sample client. Try adding, moving and hiding cards. Nothing is saved."} <RealClientLink /></ViewAsBanner>}
     >
-      {own ? <LookOnly>{own}</LookOnly> : found ? <LookOnly>{await PAGES[found.id]()}</LookOnly> : <PreviewLinks pages={CLIENT_PAGES.filter((p) => !off.includes(p.id)).map((p) => p.href)}>{await overview(off)}</PreviewLinks>}
+      {own ? <LookOnly>{own}</LookOnly> : found ? <LookOnly>{await PAGES[found.id]()}</LookOnly> : <PreviewLinks pages={[...CLIENT_PAGES.filter((p) => !off.includes(p.id)).map((p) => p.href), "/client/profile", "/client/settings"]}>{await overview(off)}</PreviewLinks>}
     </ClientShell>
   );
 }

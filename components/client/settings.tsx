@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, BellRing, Cake, FileText, KeyRound, ListChecks, Mail, MessageSquareText, MessagesSquare, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, BellRing, Cake, FileText, KeyRound, ListChecks, Mail, MessageCircle, MessageSquareText, MessagesSquare, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CLIENT_FAB, useFabVisible } from "@/components/layout/fab-visibility";
 import { ALERT_TOPICS, choiceOn, type AlertChannel, type AlertSettings, type AlertTopic, type ChoiceTopic } from "@/lib/client/alert-topics";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { SMS_OPT_IN_DISCLOSURE } from "@/lib/sms/constants";
@@ -38,6 +39,7 @@ const Head = ({ title, children }: { title: string; children: React.ReactNode })
 const Always = ({ children }: { children: React.ReactNode }) => <p className="text-base text-muted-foreground">{children}</p>;
 
 export function ClientSettings({ start, tab }: { start: AlertSettings; tab?: string }) {
+  const fab = useFabVisible(CLIENT_FAB);
   const [s, setS] = useState(start);
   const [canPush, setCanPush] = useState(false);
   const [push, setPush] = useState(false);
@@ -145,7 +147,8 @@ export function ClientSettings({ start, tab }: { start: AlertSettings; tab?: str
           <Always>Your messages stay in the portal either way, and the Messages page still shows how many are new.</Always>
         </TabsContent>
         <TabsContent value="account" className="mt-6 space-y-3">
-          <Head title="Account">Your profile and sign-in.</Head>
+          <Head title="Account">Your profile, sign-in and help button.</Head>
+          <div className="sig-dash-card"><Choice id="help-button" icon={MessageCircle} label="Help button" about="The round button at the bottom of each page. Saved on this device." on={fab.visible === true} disabled={!fab.ready} set={fab.setVisible} /></div>
           <div className="sig-dash-card divide-y text-lg">
             <div className={`${ROW} flex-wrap`}><span className="flex gap-3 font-medium"><UserRound className="mt-1 h-5 w-5 shrink-0 text-gold" aria-hidden /><span>Profile<span className="block text-base font-normal text-muted-foreground">Your photo, phone, email and address.</span></span></span><Button asChild variant="outline" className="h-12 text-base"><Link href="/client/profile">Open profile</Link></Button></div>
             <div className={`${ROW} flex-wrap`}><span className="flex gap-3 font-medium"><KeyRound className="mt-1 h-5 w-5 shrink-0 text-gold" aria-hidden /><span>Password<span className="block text-base font-normal text-muted-foreground">We&rsquo;ll email you a link to change it.</span></span></span><Button asChild variant="outline" className="h-12 text-base"><a href="/forgot-password">Change password</a></Button></div>

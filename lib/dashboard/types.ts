@@ -18,6 +18,8 @@ export type WidgetInstance = {
   kind: string;
   size: WidgetSize;
   settings: WidgetSettings;
+  /** Kept in place but not shown (client portal). */
+  hidden?: boolean;
 };
 
 export type DashboardRow = {

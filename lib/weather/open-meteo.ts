@@ -63,7 +63,9 @@ export async function getWeather(locationId: WeatherLocationId): Promise<Weather
   url.searchParams.set("forecast_days", "4");
 
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000), cache: "no-store" });
+    const get = () => fetch(url, { signal: AbortSignal.timeout(5000), cache: "no-store" });
+    // One more try: the free service drops a call now and then.
+    const res = await get().then((r) => (r.ok ? r : get()), get);
     if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
     const j = (await res.json()) as {
       current?: { temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; weather_code: number; is_day: number; wind_speed_10m: number };

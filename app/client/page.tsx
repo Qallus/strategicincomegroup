@@ -12,7 +12,7 @@ export default async function ClientHomePage() {
     <DashboardCanvas
       viewer={clientViewer(firstName, me.profileId)}
       initialPrefs={{ layout: l.layout, whatsNewDismissed: [], getStartedDismissed: true, customized: l.level === "client" }}
-      seed={await seedFor(me, l.layout, { skipWeather: true })}
+      seed={await seedFor(me, l.layout, { skipPublic: true })}
       client={{ mode: "client", pagesOff: off, layoutUrl: "/api/client/layout", dataUrl: "/api/client/data", version: l.version, locked: l.locked, resetLabel: "Reset my page", resetText: "Your changes are removed and you see the page SIG set up for you." }}
     />
   );

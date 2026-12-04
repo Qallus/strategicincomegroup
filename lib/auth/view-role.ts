@@ -18,4 +18,4 @@ export function viewedRole(real: { role: AppRole; id: string }, cookie: string |
 }
 
 /** Looking only: what a preview may still send. Sign in and out, switching back, card data (it only reads) and visit counts. */
-export const previewMaySend = (path: string) => /^\/(auth\/|api\/auth\/|api\/t(\/|$)|api\/dashboard\/data$)/.test(path);
+export const previewMaySend = (path: string) => /^\/(auth\/|api\/auth\/|api\/t(\/|$)|api\/dashboard\/data$|api\/client-preview\/data$)/.test(path);

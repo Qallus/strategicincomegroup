@@ -15,6 +15,8 @@ export type DashboardActions = {
   updateSettings: (id: string, patch: WidgetSettings) => void;
   removeWidget: (id: string) => void;
   dismissGetStarted: () => void;
+  /** Client portal: hide one card. It can be shown again from the bottom of the page. */
+  hideWidget: (id: string) => void;
   /** Bumped after a post / dismissal so dependent cards refetch. */
   whatsNewVersion: number;
   bumpWhatsNew: () => void;

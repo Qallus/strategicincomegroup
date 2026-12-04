@@ -50,6 +50,7 @@ export type RowOps = {
   widgetSize: (id: string, size: WidgetSize) => void;
   widgetSettings: (id: string, patch: WidgetSettings) => void;
   widgetRemove: (id: string) => void;
+  widgetHidden: (id: string, hidden: boolean) => void;
 };
 
 function SortableWidget({ widget, row, viewer, index, ops }: { widget: WidgetInstance; row: DashboardRow; viewer: DashboardViewer; index: number; ops: RowOps }) {
@@ -69,6 +70,7 @@ function SortableWidget({ widget, row, viewer, index, ops }: { widget: WidgetIns
         onSize={(s) => ops.widgetSize(widget.id, s)}
         onSettings={(p) => ops.widgetSettings(widget.id, p)}
         onRemove={() => ops.widgetRemove(widget.id)}
+        onHidden={(h) => ops.widgetHidden(widget.id, h)}
       />
     </div>
   );
@@ -181,7 +183,10 @@ export function DashboardRowView({
     );
   }
 
-  const frames = row.widgets.map((w, i) => {
+  const shown = row.widgets.filter((w) => !w.hidden);
+  // Every card is hidden: the chips at the bottom of the page bring them back.
+  if (row.widgets.length && !shown.length) return null;
+  const frames = shown.map((w, i) => {
     const def = WIDGET_MAP[w.kind];
     if (!def) return null;
     return {
@@ -196,6 +201,7 @@ export function DashboardRowView({
           onSize={(s) => ops.widgetSize(w.id, s)}
           onSettings={(p) => ops.widgetSettings(w.id, p)}
           onRemove={() => ops.widgetRemove(w.id)}
+          onHidden={(h) => ops.widgetHidden(w.id, h)}
         />
       ),
     };
@@ -216,7 +222,7 @@ export function DashboardRowView({
           <h2 id={headingId} className="truncate text-base font-semibold tracking-tight sm:text-lg">{row.title}</h2>
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", row.collapsed && "-rotate-90")} aria-hidden />
         </button>
-        <span className="hidden text-xs text-muted-foreground sm:inline">{row.widgets.length}</span>
+        <span className="hidden text-xs text-muted-foreground sm:inline">{shown.length}</span>
         <div className="ml-auto flex items-center gap-1.5">
           {!row.collapsed ? arrows : null}
           {fixed || dash?.readOnly ? null : <button
@@ -232,7 +238,7 @@ export function DashboardRowView({
       </div>
     );
 
-  const quietHide = quiet && !fixed && !dash?.readOnly ? (
+  const quietHide = quiet && !viewer.isClient && !fixed && !dash?.readOnly ? (
     <button
       type="button"
       onClick={() => ops.setHidden(row.id, true)}

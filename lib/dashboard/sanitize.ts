@@ -55,7 +55,7 @@ export function sanitizeLayout(
       }
       seen.add(w.id);
       const size: WidgetSize = def.sizes.includes(w.size as WidgetSize) ? (w.size as WidgetSize) : def.defaultSize;
-      widgets.push({ id: w.id, kind: def.kind, size, settings: { ...(def.defaultSettings ?? {}), ...cleanSettings(w.settings) } });
+      widgets.push({ id: w.id, kind: def.kind, size, settings: { ...(def.defaultSettings ?? {}), ...cleanSettings(w.settings) }, ...(w.hidden === true ? { hidden: true } : {}) });
     }
     hadWidgets.push(Array.isArray(row.widgets) && row.widgets.length > 0);
     rows.push({

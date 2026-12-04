@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { GripVertical, Lock, LockOpen, Settings2, Trash2 } from "lucide-react";
+import { Eye, EyeOff, GripVertical, Lock, LockOpen, Settings2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingDef, WidgetDef } from "@/lib/dashboard/registry";
 import type { DashboardViewer, WidgetInstance, WidgetSettings, WidgetSize } from "@/lib/dashboard/types";
@@ -110,6 +110,7 @@ export function WidgetFrame({
   onSize,
   onSettings,
   onRemove,
+  onHidden,
   className,
 }: {
   widget: WidgetInstance;
@@ -122,6 +123,7 @@ export function WidgetFrame({
   onSize: (size: WidgetSize) => void;
   onSettings: (patch: WidgetSettings) => void;
   onRemove: () => void;
+  onHidden: (hidden: boolean) => void;
   className?: string;
 }) {
   const Component = widgetComponent(widget.kind);
@@ -130,9 +132,12 @@ export function WidgetFrame({
   const hasSettings = (def.settings ?? []).some((s) => !s.adminOnly || viewer.isAdmin);
   const onSettingsChange = React.useCallback((patch: WidgetSettings) => onSettings(patch), [onSettings]);
 
-  return (
+  // Client portal: every card has its own hide button, except the ones SIG locked. Get started has an X.
+  const canHide = viewer.isClient === true && !dash?.readOnly && (!locked || Boolean(dash?.toggleLock));
+
+  const card = (
     <div
-      className={cn("sig-dash-card sig-card-in flex h-full min-w-0 flex-col", customizing && "ring-1 ring-dashed ring-brand-gold/40", dragging && "opacity-40", className)}
+      className={cn("sig-dash-card sig-card-in flex h-full min-w-0 flex-col", customizing && "ring-1 ring-dashed ring-brand-gold/40", customizing && widget.hidden && "opacity-60", dragging && "opacity-40", className)}
       data-interactive={!customizing}
       style={{ animationDelay: `${Math.min(index, 10) * 40}ms` }}
     >
@@ -178,6 +183,11 @@ export function WidgetFrame({
           ) : locked ? (
             <span className="flex h-7 w-7 items-center justify-center text-muted-foreground" title="SIG keeps this card on your page"><Lock className="h-3.5 w-3.5" aria-label="Always shown" /></span>
           ) : null}
+          {canHide ? (
+            <button type="button" onClick={() => onHidden(!widget.hidden)} aria-pressed={Boolean(widget.hidden)} className={cn("flex h-7 w-7 items-center justify-center rounded-md hover:bg-muted", widget.hidden ? "text-brand-gold" : "text-muted-foreground hover:text-foreground")} aria-label={`Hide ${def.title}`} title={widget.hidden ? "Hidden. Press to show" : "Hide card"}>
+              {widget.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          ) : null}
           {locked ? null : <button type="button" onClick={onRemove} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Remove ${def.title}`}>
             <Trash2 className="h-3.5 w-3.5" />
           </button>}
@@ -186,6 +196,24 @@ export function WidgetFrame({
       <div className={cn("min-h-0 flex-1", customizing && "pointer-events-none select-none opacity-80")} aria-hidden={customizing || undefined}>
         {Component ? <Component widget={widget} def={def} onSettingsChange={onSettingsChange} /> : <p className="p-4 text-xs text-muted-foreground">This card isn&apos;t available.</p>}
       </div>
+    </div>
+  );
+  if (!viewer.isClient || customizing || dash?.readOnly) return card;
+  // The button sits on the card's top edge, so it never covers what's inside.
+  return (
+    <div className="relative h-full pt-3.5">
+      {card}
+      {canHide && widget.kind !== "c_get_started" ? (
+        <button
+          type="button"
+          onClick={() => onHidden(true)}
+          className="absolute right-4 top-0 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition before:absolute before:-inset-2 before:content-[''] hover:border-brand-gold/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`Hide ${def.title}`}
+          title="Hide card"
+        >
+          <EyeOff className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : null}
     </div>
   );
 }

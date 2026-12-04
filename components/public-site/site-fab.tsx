@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ChevronRight, Mail, MessageCircle, Send, Sparkles, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, EyeOff, Mail, MessageCircle, Send, Sparkles, Users, X } from "lucide-react";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { cn } from "@/lib/utils";
 
@@ -81,8 +81,24 @@ function answer(q: string): Msg {
   };
 }
 
+/** In the client portal: links stay in the portal, pages that are off are left out, and it can be hidden. */
+export type PortalFab = { base: string; pagesOff: string[]; onHide: () => void };
+
 /** Floating help button on every public page: Siggy (SIG AI guide), planners, scheduling and contact. */
-export function SiteFab() {
+export function SiteFab({ portal }: { portal?: PortalFab } = {}) {
+  const has = (id: string) => !portal?.pagesOff.includes(id);
+  const book = portal && has("appointments") ? `${portal.base}/appointments?book=1` : "/book";
+  const menu = MENU.map((m) => {
+    if (!portal || !("href" in m)) return m;
+    if (m.key === "planner") return has("messages") ? { ...m, href: `${portal.base}/messages`, copy: "Send your SIG team a message" } : has("team") ? { ...m, href: `${portal.base}/team`, copy: "See your SIG team" } : m;
+    if (m.key === "schedule") return { ...m, href: book, copy: "Book a time with your planner" };
+    return m;
+  });
+  /** Public pages open in a new tab, so the client keeps their place in the portal. */
+  const go = (href: string) => {
+    const to = portal && (href === "/book" || href === "/get-started") ? book : href;
+    return { href: to, ...(portal && !to.startsWith(`${portal.base}/`) ? { target: "_blank", rel: "noopener noreferrer" } : {}) };
+  };
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"menu" | "chat">("menu");
   const [messages, setMessages] = useState<Msg[]>([
@@ -130,7 +146,7 @@ export function SiteFab() {
   }
 
   return (
-    <div ref={panelRef} className="sig-fab fixed bottom-5 right-5 z-[45] flex flex-col items-end gap-3 print:hidden sm:bottom-6 sm:right-6">
+    <div ref={panelRef} className={cn("sig-fab fixed right-5 z-[45] flex flex-col items-end gap-3 print:hidden sm:right-6", portal ? "bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6" : "bottom-5 sm:bottom-6")}>
       {open ? (
         <div className="sig-pop flex max-h-[min(560px,calc(100vh-7rem))] w-[min(360px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl shadow-black/10 dark:shadow-black/50">
           {view === "menu" ? (
@@ -140,7 +156,7 @@ export function SiteFab() {
                 <p className="mt-1 text-sm text-muted-foreground">Your guide to planning a financial life of purpose.</p>
               </div>
               <ul className="divide-y overflow-y-auto">
-                {MENU.map((item) => {
+                {menu.map((item) => {
                   const inner = (
                     <>
                       <item.icon className="h-5 w-5 shrink-0 text-brand-gold" />
@@ -155,7 +171,7 @@ export function SiteFab() {
                   return (
                     <li key={item.key}>
                       {"href" in item ? (
-                        <Link href={item.href} className={cls} onClick={() => setOpen(false)}>
+                        <Link {...go(item.href)} className={cls} onClick={() => setOpen(false)}>
                           {inner}
                         </Link>
                       ) : (
@@ -193,7 +209,7 @@ export function SiteFab() {
                     >
                       {m.text}
                       {m.link ? (
-                        <Link href={m.link.href} onClick={() => setOpen(false)} className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline">
+                        <Link {...go(m.link.href)} onClick={() => setOpen(false)} className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline">
                           {m.link.label} <ChevronRight className="h-3 w-3" />
                         </Link>
                       ) : null}
@@ -237,6 +253,11 @@ export function SiteFab() {
       ) : null}
 
       <div className="flex items-center gap-3">
+        {portal && !open ? (
+          <button type="button" onClick={portal.onHide} aria-label="Hide the help button" title="Hide the help button" className="flex h-9 w-9 items-center justify-center rounded-full border bg-background/95 text-muted-foreground shadow-md backdrop-blur transition hover:text-foreground">
+            <EyeOff className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
         {!open ? (
           <button
             type="button"
