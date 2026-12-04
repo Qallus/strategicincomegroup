@@ -6,7 +6,7 @@ export default function CommunicationPolicyPage() {
   return (
     <LegalPage
       title="Communication Policy"
-      effective="November 19, 2026"
+      effective="December 4, 2026"
       intro="Strategic Income Group (“SIG,” “we,” “our,” or “us”) is committed to transparent, responsible, and compliant communication practices. This Communication Policy outlines how we collect consent, communicate with you via phone, SMS, MMS, and other channels, and how your communication data is handled."
       sections={[
         {
