@@ -1,6 +1,7 @@
 import "server-only";
 import type { WidgetDataResult } from "@/lib/dashboard/types";
-import { PHASES, SOLUTIONS } from "@/lib/public-site/site-data";
+import { CONTACT, PHASES, SOLUTIONS } from "@/lib/public-site/site-data";
+import { getTeamMember } from "@/lib/public-site/team";
 import { clientArticles, clientEvents, publicSeed } from "./cards";
 import { SAMPLE_START } from "./start";
 import type { AlertSettings } from "./alert-topics";
@@ -13,14 +14,17 @@ const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 const date = (n: number) => days(n).toLocaleDateString("en-CA", { timeZone: "America/Phoenix" });
 
 export const SAMPLE_NAME = "Pat";
+// The sample planner is a real SIG planner from the public team page, so the preview shows a real photo.
+const laurie = getTeamMember("laurie-simons")!;
+const PLANNER = `${laurie.name}, ${laurie.credentials}`;
 export const sampleTeam: TeamCard[] = [
-  { role: "planner", name: "Sample Planner", title: "CERTIFIED FINANCIAL PLANNER®", photo: null, phone: null, email: null, bookingHref: null },
+  { role: "planner", name: PLANNER, title: laurie.title, photo: laurie.photo, phone: CONTACT.phone, email: CONTACT.email, bookingHref: laurie.booking ?? null },
   { role: "csa", name: "Sample CSA", title: "Client Service Associate", photo: null, phone: null, email: null, bookingHref: null },
 ];
 export function sampleMeeting(): MeetingCard {
   const start = days(9);
   start.setUTCHours(17, 0, 0, 0);
-  return { id: NOBODY, reference: "SAMPLE", name: "Annual review", host: "Sample Planner", start: start.toISOString(), end: new Date(+start + 3_600_000).toISOString(), timezone: "America/Phoenix", where: "SIG office", status: "confirmed", upcoming: true, canChange: true, cutoff: days(8).toISOString(), maxAdvanceDays: 60 };
+  return { id: NOBODY, reference: "SAMPLE", name: "Annual review", host: laurie.name, start: start.toISOString(), end: new Date(+start + 3_600_000).toISOString(), timezone: "America/Phoenix", where: "SIG office", status: "confirmed", upcoming: true, canChange: true, cutoff: days(8).toISOString(), maxAdvanceDays: 60 };
 }
 export const sampleMessages = (): ClientMessage[] => [
   { id: "1", from: "client", name: SAMPLE_NAME, body: "Is my review still on for next week?", at: days(-1).toISOString(), file: null },
@@ -42,7 +46,7 @@ export const sampleSettings: AlertSettings = { ready: true, email: true, choices
 
 export const samplePlan = (): PlanPage => ({
   phase: 2, nextReview: date(45), services: SOLUTIONS.slice(0, 3).map((s) => s.href), phaseInfo: PHASES[1],
-  past: [{ id: "1", name: "Annual review", host: "Sample Planner", start: days(-320).toISOString(), timezone: "America/Phoenix" }],
+  past: [{ id: "1", name: "Annual review", host: laurie.name, start: days(-320).toISOString(), timezone: "America/Phoenix" }],
 });
 
 export async function samplePortalSeed(): Promise<Record<string, WidgetDataResult>> {
