@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 // Full job application for a specific role, opened in a modal from the job page.
 // Any link to "#apply" opens it (hero, sidebar and "Apply Now" buttons), so the
 // page stays a server component and the modal is deep-linkable. Mirrors SIG's
-// original three-step WordPress application. Posts to /api/public/forms as a
+// original three-step application. Posts to /api/public/forms as a
 // career_interest submission with `application: true`, so it lands in
 // Dashboard → Form Submissions → Careers with the résumé, cover letter and signature.
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Import the WordPress article snapshot into the dashboard's blog tables so every
+// Import the article archive into the dashboard's blog tables so every
 // post can be edited, unpublished or deleted from Dashboard → Content → Blog Posts.
 //
-//   node scripts/import-wp-posts.mjs --dry-run   # show what would change
-//   node scripts/import-wp-posts.mjs             # import (idempotent: skips slugs that exist)
-//   node scripts/import-wp-posts.mjs --replace-mjg-categories
+//   node scripts/import-articles.mjs --dry-run   # show what would change
+//   node scripts/import-articles.mjs             # import (idempotent: skips slugs that exist)
+//   node scripts/import-articles.mjs --replace-mjg-categories
 //                                                # also delete the MJG fork's 3 unused categories
 //
-// Reads lib/public-site/content/wp-posts.json (refresh it with scripts/snapshot-wp-posts.mjs).
+// Reads lib/public-site/content/articles.json.
 // Uses DATABASE_URL from .env.local. Runs in one transaction.
 
 import { readFileSync } from "node:fs";
@@ -35,7 +35,7 @@ const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set in .env.local");
-  const posts = JSON.parse(readFileSync(path.join(process.cwd(), "lib/public-site/content/wp-posts.json"), "utf8"));
+  const posts = JSON.parse(readFileSync(path.join(process.cwd(), "lib/public-site/content/articles.json"), "utf8"));
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
   await client.connect();
 
@@ -79,10 +79,10 @@ async function main() {
         [
           p.title, p.slug, p.excerpt, html, text(html), "Strategic Income Group", primary ? catId.get(primary) : null, p.image,
           new Date(p.date).toISOString(),
-          JSON.stringify({ source: "wordpress", wp_categories: p.categories.map((c) => c.slug), imported_at: new Date().toISOString() }),
+          JSON.stringify({ source: "archive", archive_categories: p.categories.map((c) => c.slug), imported_at: new Date().toISOString() }),
         ],
       );
-      // Extra WordPress categories become tags so nothing is lost.
+      // Extra archive categories become tags so nothing is lost.
       if (rows[0] && p.categories.length > 1) {
         for (const c of p.categories.slice(1)) {
           const tag = await client.query(

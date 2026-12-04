@@ -1,15 +1,15 @@
 import { cache } from "react";
 import { getPublishedPostBySlug, getPublishedPosts } from "@/lib/content/blog";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import snapshot from "./content/wp-posts.json";
+import snapshot from "./content/articles.json";
 
 /**
  * Resources (blog) data for the public site.
  *
- * Posts published from the dashboard (blog_posts) come first; the WordPress
- * snapshot (scripts/snapshot-wp-posts.mjs) fills in the archive until the
- * Phase 7 import moves those posts into the database. A dashboard post with
- * the same slug always wins over the snapshot copy.
+ * Posts published from the dashboard (blog_posts) come first; the article
+ * archive (content/articles.json) fills in older posts until they are imported
+ * into the database. A dashboard post with the same slug always wins over the
+ * archive copy.
  */
 
 export type PublicPost = {
@@ -27,8 +27,8 @@ export type PublicPost = {
 type SnapshotPost = Omit<PublicPost, "author">;
 
 /**
- * Strip the WordPress-era planner booking blocks (round headshots + FluentBooking
- * "Book with …" links, and the "Schedule Online" card grid) from article HTML.
+ * Strip the old planner booking blocks (round headshots, "Book with …" links
+ * and the "Schedule Online" card grid) from article HTML.
  * The post page renders the native SIG booking section instead (PostBookingCta).
  */
 export function cleanPostHtml(html: string): string {
@@ -72,15 +72,15 @@ function fromDb(p: DbPost): PublicPost {
 }
 
 /**
- * Once scripts/import-wp-posts.mjs has run, the dashboard owns every article and the
- * snapshot must not resurface posts that were deleted, hidden or archived there.
+ * Once scripts/import-articles.mjs has run, the dashboard owns every article and the
+ * archive must not resurface posts that were deleted, hidden or archived there.
  */
-const wordpressImported = cache(async (): Promise<boolean> => {
+const archiveImported = cache(async (): Promise<boolean> => {
   try {
     const { count } = await createSupabaseAdminClient()
       .from("blog_posts")
       .select("id", { count: "exact", head: true })
-      .eq("metadata->>source", "wordpress");
+      .eq("metadata->>source", "archive");
     return (count ?? 0) > 0;
   } catch {
     return false;
@@ -94,7 +94,7 @@ export const getAllPosts = cache(async (): Promise<PublicPost[]> => {
   } catch {
     // Database unavailable (local preview without keys) — the snapshot still renders.
   }
-  if (await wordpressImported()) return db.sort((a, b) => +new Date(b.date) - +new Date(a.date));
+  if (await archiveImported()) return db.sort((a, b) => +new Date(b.date) - +new Date(a.date));
   const seen = new Set(db.map((p) => p.slug));
   return [...db, ...SNAPSHOT.filter((p) => !seen.has(p.slug))].sort((a, b) => +new Date(b.date) - +new Date(a.date));
 });
@@ -106,7 +106,7 @@ export const getPost = cache(async (slug: string): Promise<PublicPost | null> =>
   } catch {
     /* fall through to the snapshot */
   }
-  if (await wordpressImported()) return null;
+  if (await archiveImported()) return null;
   return SNAPSHOT.find((p) => p.slug === slug) ?? null;
 });
 

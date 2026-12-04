@@ -2,11 +2,11 @@
 // fonts, voice, and reusable on-brand snippets. Consumed by the dashboard Assets
 // page and by the AI agent (Siggy) so generated content stays on-brand.
 
-// Logos are self-hosted at /brand (public/), NOT WordPress. These URLs are
+// Logos are self-hosted at /brand (public/). These URLs are
 // ABSOLUTE because they render in email, where relative paths don't resolve — and
 // PNG because most email clients (Gmail, Outlook) strip SVG. The base tracks the
 // site domain via env (set NEXT_PUBLIC_SITE_URL), defaulting to the primary domain
-// so emails depend only on the app's canonical host — no WordPress, no subdomain.
+// so emails depend only on the app's canonical host, never a subdomain.
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://strategicincomegroup.com").replace(/\/$/, "");
 
 export const BRAND_KIT = {

@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit"],
   // Client portal files are up to 25 MB. Next otherwise cuts off bodies that pass through middleware at 10 MB.
   experimental: { middlewareClientMaxBodySize: "27mb" },
+  // Old addresses that are printed in filed terms and past messages.
+  async redirects() {
+    return [{ source: "/sms-opt-out", destination: "/sms/opt-out", permanent: true }];
+  },
 };
 
 export default nextConfig;

@@ -89,11 +89,11 @@ Paste each file’s full contents into **SQL Editor → New query → Run**:
 2. `supabase/migrations/202611190120_sig_booking_events.sql` — SIG booking pages, availability and events
    (removes the 3 MJG seed booking types and the MJG sample webinar, which have no bookings).
 
-Then from a terminal in the repo (imports the 39 WordPress articles into Blog Posts):
+Then from a terminal in the repo (imports the 39 archived articles into Blog Posts):
 
 ```bash
-node scripts/import-wp-posts.mjs --dry-run
-node scripts/import-wp-posts.mjs
+node scripts/import-articles.mjs --dry-run
+node scripts/import-articles.mjs
 ```
 
 Don’t use `npm run db:migrate` yet — its tracking table is empty, so it would try to re-run all 108 earlier migrations.

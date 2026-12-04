@@ -1,7 +1,7 @@
 # Strategic Income Group — Web App
 
 Next.js 15 + shadcn/ui + Supabase. One app for the public website (strategicincomegroup.com)
-and the staff dashboard, replacing the WordPress site. Deployed on the Coolify-managed VPS.
+and the staff dashboard, replacing the old website. Deployed on the Coolify-managed VPS.
 
 Forked from the MJG web app for its dashboard layout, UI components and modules.
 
@@ -31,7 +31,7 @@ npm run dev
 6. Redtail API sync
 7. ERP, HR, SEO
 8. AI agents: OpenRouter, Hermes, Paperclip
-9. Coolify deployment and WordPress migration
+9. Coolify deployment and old-site retirement
 
 ## Deploy (Coolify)
 

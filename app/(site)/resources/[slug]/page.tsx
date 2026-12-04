@@ -68,7 +68,7 @@ export default async function PostPage({ params }: Props) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={post.image} alt="" className="mb-10 aspect-[16/9] w-full rounded-2xl border object-cover" />
             ) : null}
-            {/* Post HTML comes from the dashboard editor or the sanitised WordPress snapshot. */}
+            {/* Post HTML comes from the dashboard editor or the cleaned article archive. */}
             <div className="sig-prose max-w-[72ch]" dangerouslySetInnerHTML={{ __html: post.html }} />
           </div>
           <StickyAside label="Talk to a planner and contact information">

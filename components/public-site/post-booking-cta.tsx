@@ -3,7 +3,7 @@ import { ArrowRight, Phone } from "lucide-react";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { getPlanners } from "@/lib/team/data";
 
-/** Native "talk to your planner" block shown under every article (replaces the WordPress FluentBooking cards). */
+/** Native "talk to your planner" block shown under every article (replaces the old booking cards). */
 export async function PostBookingCta() {
   const PLANNERS = await getPlanners();
   return (

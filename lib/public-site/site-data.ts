@@ -1,8 +1,7 @@
 import { OPEN_POSITIONS } from "./careers";
 
-// Code-owned content for the public site, mirrored from strategicincomegroup.com.
-// Page names, URLs and copy match the live WordPress site so links and SEO carry
-// over; only the presentation changes (shadcn styling, light/dark modes).
+// Code-owned content for the public site. Page names and URLs match
+// strategicincomegroup.com so existing links and search rankings carry over.
 
 export const CONTACT = {
   phone: "(480) 466-7070",
@@ -12,9 +11,9 @@ export const CONTACT = {
   hours: "Mon. – Fri. 9:00 am to 5:00 pm",
   facebook: "https://www.facebook.com/StrategicIncomeGroup/",
   linkedin: "https://www.linkedin.com/company/strategic-income-group/",
-  crsPdf: "https://strategicincomegroup.com/wp-content/uploads/crs_165839.pdf",
-  adv: "https://strategicincomegroup.com/wp-content/uploads/SIG-Form-ADV-Part-2A-3.4.26.pdf",
-  privacyPdf: "https://strategicincomegroup.com/wp-content/uploads/SIG-Privacy-Policy-2026.pdf",
+  crsPdf: "/legal/sig-form-crs.pdf",
+  adv: "/legal/sig-form-adv-part-2a.pdf",
+  privacyPdf: "/legal/sig-privacy-policy.pdf",
 } as const;
 
 export const OFFICES = [
