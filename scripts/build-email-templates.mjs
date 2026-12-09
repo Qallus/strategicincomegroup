@@ -107,7 +107,7 @@ function layout({ title, preheader, eyebrow, heading, body, footnote = DEFAULT_F
           <!-- Footer -->
           <tr>
             <td align="center" style="padding:24px 16px 8px;font-family:${SANS};font-size:12px;line-height:1.7;color:${C.muted};">
-              <span style="font-family:${SERIF};font-size:14px;color:${C.ink};">Strategize. Invest. <em style="color:${C.goldText};">Give.</em></span><br />
+              <span style="font-family:${SERIF};font-size:14px;color:${C.ink};">Optimize Your Wealth. Align Your Life. <em style="color:${C.goldText};">Live with Purpose.</em></span><br />
               Strategic Income Group · 2330 W Ray Rd. #3, Chandler, AZ 85224<br />
               20542 N. Lake Pleasant Rd. #119, Peoria, AZ 85382<br />
               <a href="${SITE}" style="color:${C.muted};">app.strategicincomegroup.com</a>

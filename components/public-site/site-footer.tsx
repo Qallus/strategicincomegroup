@@ -14,6 +14,9 @@ export function SiteFooter() {
           <div className="space-y-5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/sig-logo-white.png" alt="Strategic Income Group" className="h-10 w-auto" />
+            <p className="max-w-xs font-serif text-lg leading-snug text-white">
+              Optimize Your Wealth. Align Your Life. <em className="text-brand-gold">Live with Purpose.</em>
+            </p>
             <p className="max-w-xs text-sm leading-relaxed text-white/65">
               Financial solutions for every phase of life. Offices in Chandler and Peoria, Arizona.
             </p>

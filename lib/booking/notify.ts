@@ -138,7 +138,7 @@ export function emailShell(opts: { preheader: string; heading: string; intro: st
 ${opts.body ?? ""}
 ${opts.cta ? `<p style="margin:20px 0 8px"><a href="${esc(opts.cta.href)}" style="display:inline-block;background:#1b2f6e;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 18px;border-radius:8px">${esc(opts.cta.label)}</a></p>` : ""}
 </td></tr>
-<tr><td style="padding:18px 28px 26px;color:#6b7280;font-size:12px;line-height:1.6">${opts.footer}</td></tr>
+<tr><td style="padding:18px 28px 26px;color:#6b7280;font-size:12px;line-height:1.6">${opts.footer}<div style="margin-top:14px;font-family:Georgia,serif;font-size:14px;color:#101a33">Optimize Your Wealth. Align Your Life. <em style="color:#a5803f">Live with Purpose.</em></div></td></tr>
 </table></td></tr></table></body></html>`;
 }
 

@@ -44,6 +44,7 @@ function resetEmailHtml(link: string): string {
         <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#9a948b;word-break:break-all;">Or paste this link into your browser:<br>${link}</p>
       </td></tr>
       <tr><td style="padding:24px 40px 36px;text-align:center;border-top:1px solid #e7e1d5;">
+        <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:14px;color:${INK};">Optimize Your Wealth. Align Your Life. <em style="color:#a5803f;">Live with Purpose.</em></p>
         <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#9a948b;">strategicincomegroup.com</p>
       </td></tr>
     </table>

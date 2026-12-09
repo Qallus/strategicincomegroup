@@ -848,6 +848,10 @@ export function HomeHeroCarousel() {
                       on && "motion-safe:animate-[sig-hero-in_.5s_ease_both]",
                     )}
                   >
+                    {/* SIG's tagline, on every slide. */}
+                    <p className={cn("m-0 text-[13px] font-semibold uppercase leading-snug tracking-[0.16em] [text-wrap:balance] lg:text-sm", dark ? "text-brand-gold" : "text-[hsl(36_60%_30%)]")}>
+                      Optimize Your Wealth. Align Your Life. Live with Purpose.
+                    </p>
                     <Heading className="m-0 font-serif text-[40px] font-normal leading-[1.05] tracking-[-0.015em] [text-wrap:balance] min-[380px]:text-[44px] sm:text-[52px] lg:text-[56px] lg:leading-[1.02] lg:[text-wrap:wrap] xl:text-[68px]">
                       {s.headline.map((line, li) => (
                         <span key={line}>

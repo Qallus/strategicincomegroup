@@ -223,7 +223,7 @@ function Splash({ content, card, onView }: { content: Record<string, unknown>; c
           <div className="w-full max-w-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/sig-logo-white.png" alt="Strategic Income Group" className="mx-auto w-full max-w-sm" />
-            <p className="mt-6 font-serif text-2xl" style={{ color: accent }}>Strategize. Invest. Give.</p>
+            <p className="mt-6 font-serif text-2xl" style={{ color: accent }}>Optimize Your Wealth. Align Your Life. Live with Purpose.</p>
           </div>
           <button onClick={close} className="mt-6 rounded-full px-6 py-2.5 text-sm font-semibold" style={{ background: "rgba(127,127,127,0.18)", color: accent }}>{primary}</button>
         </>

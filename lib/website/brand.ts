@@ -8,7 +8,7 @@ Strategic Income Group is a financial planning firm in Chandler and Peoria, Ariz
 financial planning, investment management, estate planning, insurance planning, and 403(b) plans
 for church and nonprofit staff. Its framework is the Three Phases of Wealth: Phase I Foundation
 (protect today), Phase II Accumulation (build for tomorrow), Phase III Strategic Income (manage
-income and leave a legacy). Its approach is Strategize, Invest, Give, rooted in Christian
+income and leave a legacy). Its tagline is "Optimize Your Wealth. Align Your Life. Live with Purpose." (use it as written; the old "Strategize, Invest, Give" line is retired), and its approach is rooted in Christian
 principles of stewardship and generosity.
 
 Language to reach for: plan with purpose, clarity and confidence, every phase of life, legacy,

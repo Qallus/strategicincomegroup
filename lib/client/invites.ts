@@ -155,5 +155,6 @@ function inviteHtml(link: string) {
 <p style="${f}font-size:16px;line-height:1.6;color:#333">We set up a secure place for you to connect with your Strategic Income Group team.</p>
 <p style="${f}font-size:16px;line-height:1.6;color:#333">You&rsquo;ll choose a password, then set up two-step login with an app on your phone.</p>
 <p style="margin:28px 0"><a href="${link}" style="display:inline-block;background:#0d2568;color:#fff;text-decoration:none;padding:14px 28px;border-radius:6px;${f}font-size:16px;font-weight:700">Create my login</a></p>
-<p style="${f}font-size:14px;line-height:1.6;color:#666">This link works once, for ${INVITE_DAYS} days, and is only for you. Please don&rsquo;t forward it. Questions? Call <a href="tel:+14804667070" style="color:#0d2568">(480) 466-7070</a>.</p></td></tr></table></td></tr></table>`;
+<p style="${f}font-size:14px;line-height:1.6;color:#666">This link works once, for ${INVITE_DAYS} days, and is only for you. Please don&rsquo;t forward it. Questions? Call <a href="tel:+14804667070" style="color:#0d2568">(480) 466-7070</a>.</p>
+<p style="margin:24px 0 0;padding-top:18px;border-top:1px solid #e7e1d5;font-family:Georgia,serif;font-size:15px;color:#0d2568">Optimize Your Wealth. Align Your Life. <em style="color:#a5803f">Live with Purpose.</em></p></td></tr></table></td></tr></table>`;
 }

@@ -14,13 +14,14 @@ const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 const date = (n: number) => days(n).toLocaleDateString("en-CA", { timeZone: "America/Phoenix" });
 
 export const SAMPLE_NAME = "Pat";
-// The sample planner is a real SIG planner from the public team page, so the preview shows a real photo.
+// The sample planner and CSA are real SIG staff from the public team page, so the preview shows a real photo.
 const laurie = getTeamMember("laurie-simons")!;
+const bree = getTeamMember("bree-sigler")!;
 const PLANNER = `${laurie.name}, ${laurie.credentials}`;
 export const sampleTeam: TeamCard[] = [
   { role: "planner", name: PLANNER, title: laurie.title, photo: laurie.photo, phone: CONTACT.phone, email: CONTACT.email, bookingHref: laurie.booking ?? null,
     office: laurie.office ?? null, about: laurie.history[0] ?? null, hobbies: laurie.hobbies ?? null, profileHref: `/team/${laurie.slug}` },
-  { role: "csa", name: "Sample CSA", title: "Client Service Associate", photo: null, phone: null, email: null, bookingHref: null },
+  { role: "csa", name: bree.name, title: bree.title, photo: bree.photo, phone: CONTACT.phone, email: CONTACT.email, bookingHref: null, office: bree.office ?? null, profileHref: `/team/${bree.slug}` },
 ];
 export function sampleMeeting(): MeetingCard {
   const start = days(9);
@@ -29,7 +30,7 @@ export function sampleMeeting(): MeetingCard {
 }
 export const sampleMessages = (): ClientMessage[] => [
   { id: "1", from: "client", name: SAMPLE_NAME, body: "Is my review still on for next week?", at: days(-1).toISOString(), file: null },
-  { id: "2", from: "staff", name: "Sample CSA", body: "Yes, it is. We look forward to seeing you.", at: days(-0.9).toISOString(), file: null },
+  { id: "2", from: "staff", name: bree.name, body: "Yes, it is. We look forward to seeing you.", at: days(-0.9).toISOString(), file: null },
 ];
 const doc = (id: string, title: string, category: string, from: string, ago: number, isNew = false): ClientDoc => ({ id, title, fileName: `${title}.pdf`, category, size: 480_000, at: days(-ago).toISOString(), from, isNew });
 export const sampleDocs = () => [doc("1", "Quarterly statement", "statements", "SIG", 2, true), doc("2", "Your financial plan", "plan", "SIG", 20), doc("3", "Tax return", "taxes", "You", 30)];
@@ -56,7 +57,7 @@ export async function samplePortalSeed(): Promise<Record<string, WidgetDataResul
   return {
     ...live, "c_start:{}": ok(SAMPLE_START),
     "c_team:{}": ok(sampleTeam), "c_meeting:{}": ok(sampleMeeting()), "c_events:{}": ok(events), "c_articles:{}": ok(articles),
-    "c_messages:{}": ok({ unread: 1, last: { name: "Sample CSA", body: sampleMessages()[1].body, at: sampleMessages()[1].at } }),
+    "c_messages:{}": ok({ unread: 1, last: { name: bree.name, body: sampleMessages()[1].body, at: sampleMessages()[1].at } }),
     "c_review:{}": ok({ next: date(45) }),
     "c_tasks:{}": ok(sampleTasks().filter((t) => t.status === "open")), "c_documents:{}": ok(sampleDocs().filter((d) => d.from !== "You")),
   };

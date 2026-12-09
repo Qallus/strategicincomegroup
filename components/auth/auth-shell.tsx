@@ -31,7 +31,7 @@ export function AuthShell({
         <div className="relative max-w-md">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-brand-gold">Strategic Income Group</p>
           <h2 className="mt-4 font-serif text-5xl leading-tight">
-            Strategize. Invest. <em className="text-brand-gold">Give.</em>
+            Optimize Your Wealth. Align Your Life. <em className="text-brand-gold">Live with Purpose.</em>
           </h2>
           <p className="mt-4 text-white/70">Financial solutions for every phase of life — your plan, documents and team, behind secure sign-in.</p>
           <p className="mt-8 flex items-center gap-2 text-sm text-white/60">

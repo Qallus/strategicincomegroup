@@ -3,6 +3,9 @@ import { OPEN_POSITIONS } from "./careers";
 // Code-owned content for the public site. Page names and URLs match
 // strategicincomegroup.com so existing links and search rankings carry over.
 
+/** SIG's tagline: home page, emails, sign-in and business cards. */
+export const TAGLINE = "Optimize Your Wealth. Align Your Life. Live with Purpose.";
+
 export const CONTACT = {
   phone: "(480) 466-7070",
   phoneHref: "tel:+14804667070",
@@ -117,7 +120,7 @@ export const SOLUTIONS_MENU: MegaMenu = {
   ],
   feature: {
     eyebrow: "Three Phases of Wealth",
-    title: "Strategize. Invest. Give.",
+    title: TAGLINE,
     copy: "Our planning process gives order to financial goals and encourages proper money management.",
     href: "/our-approach",
     cta: "See the process",
