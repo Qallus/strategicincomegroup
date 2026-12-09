@@ -1,13 +1,16 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { CLIENT_FAB, useFabVisible } from "@/components/layout/fab-visibility";
 import { SiteFab } from "@/components/public-site/site-fab";
 
-/** The website's help button in the portal. Hidden, it leaves a small tab at the edge to bring it back. */
+/** The website's help button in the portal. Hidden, it leaves a small tab at the edge to bring it back.
+ *  Left off on Messages: the client is already talking to SIG there, and it would cover the Send button. */
 export function ClientFab({ base, pagesOff }: { base: string; pagesOff: string[] }) {
   const { visible, setVisible } = useFabVisible(CLIENT_FAB);
-  if (visible === null) return null;
+  const pathname = usePathname();
+  if (visible === null || pathname?.startsWith(`${base}/messages`)) return null;
   if (visible) return <SiteFab portal={{ base, pagesOff, onHide: () => setVisible(false) }} />;
   return (
     <button
