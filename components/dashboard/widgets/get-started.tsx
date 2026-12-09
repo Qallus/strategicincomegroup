@@ -68,8 +68,9 @@ export default function GetStartedWidget({ widget, preview }: WidgetProps) {
         ) : error ? (
           <WidgetError error={error} status={status} onRetry={refresh} />
         ) : (
-          <ul className="sig-noscroll -mx-1 flex snap-x gap-2 overflow-x-auto px-1 py-0.5">
-            {data?.items.map((item) => {
+          // Clients see only what's left, wrapped so no step is cut off at the edge.
+          <ul className={client ? "grid gap-2 sm:grid-cols-2 2xl:grid-cols-3" : "sig-noscroll -mx-1 flex snap-x gap-2 overflow-x-auto px-1 py-0.5"}>
+            {data?.items.filter((item) => !client || !item.done).map((item) => {
               const inner = (
                 <>
                   <span
@@ -82,14 +83,14 @@ export default function GetStartedWidget({ widget, preview }: WidgetProps) {
                     {item.done ? <Check className="h-3.5 w-3.5" /> : null}
                   </span>
                   <span className="min-w-0 text-left">
-                    <span className={cn("block truncate font-semibold", client ? "text-sm" : "text-xs", item.done && "text-muted-foreground line-through decoration-muted-foreground/40")}>{item.label}</span>
-                    <span className={cn("block truncate text-muted-foreground", client ? "text-xs" : "text-[11px]")} title={item.detail}>{item.detail}</span>
+                    <span className={cn("block font-semibold", !client && "truncate", client ? "text-sm" : "text-xs", item.done && "text-muted-foreground line-through decoration-muted-foreground/40")}>{item.label}</span>
+                    <span className={cn("block text-muted-foreground", !client && "truncate", client ? "text-xs" : "text-[11px]")} title={item.detail}>{item.detail}</span>
                     {item.done ? <span className="sr-only">Done</span> : null}
                   </span>
                   {!item.done ? <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
                 </>
               );
-              const cls = cn("flex w-56 shrink-0 snap-start items-center gap-2.5 rounded-xl border border-border/70 bg-background/70 px-3 py-2 backdrop-blur transition hover:border-brand-gold/50", client && "min-h-14 w-72");
+              const cls = cn("flex w-56 shrink-0 snap-start items-center gap-2.5 rounded-xl border border-border/70 bg-background/70 px-3 py-2 backdrop-blur transition hover:border-brand-gold/50", client && "min-h-14 w-full");
               return (
                 <li key={item.key}>
                   {item.href && !preview ? (

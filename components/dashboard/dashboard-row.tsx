@@ -40,6 +40,10 @@ export function gridSpan(kind: RowKind, size: WidgetSize): string {
 }
 
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-6 sm:gap-4 lg:grid-cols-12";
+// A client's toolbar in Grid view: cards grow to fill each line, so there are no gaps,
+// and a wide card that doesn't fit (Markets) takes a full line of its own.
+const FLOW = "flex flex-wrap gap-3 sm:gap-4";
+const flowBasis = (kind: string, size: WidgetSize) => kind === "c_markets" ? "grow basis-full sm:basis-[32rem]" : ({ s: "grow basis-[calc(50%-0.375rem)] sm:basis-48", m: "grow basis-full sm:basis-72", l: "grow basis-full sm:basis-[28rem]" })[size];
 
 export type RowOps = {
   rename: (rowId: string, title: string) => void;
@@ -265,13 +269,14 @@ export function DashboardRowView({
   }
 
   if (view === "grid") {
+    const flow = viewer.isClient && row.kind === "toolbar";
     return (
       <section aria-labelledby={headingId} className="group/row relative">
         {header(null)}
         {quietHide}
         {!row.collapsed ? (
-          <div id={`row-b-${row.id}`} className={GRID}>
-            {frames.map((f) => (f ? <div key={f.w.id} className={cn(gridSpan(row.kind, f.w.size), "min-w-0")}>{f.el}</div> : null))}
+          <div id={`row-b-${row.id}`} className={flow ? FLOW : GRID}>
+            {frames.map((f) => (f ? <div key={f.w.id} className={cn(flow ? flowBasis(f.w.kind, f.w.size) : gridSpan(row.kind, f.w.size), "min-w-0")}>{f.el}</div> : null))}
           </div>
         ) : null}
       </section>

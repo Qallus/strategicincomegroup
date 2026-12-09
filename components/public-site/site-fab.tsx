@@ -252,9 +252,10 @@ export function SiteFab({ portal }: { portal?: PortalFab } = {}) {
         </div>
       ) : null}
 
-      <div className="flex items-center gap-3">
+      {/* In the portal on desktop only the round button shows, so it doesn't cover cards; hover or tab to it for the rest. */}
+      <div className="group/fab flex items-center gap-3">
         {portal && !open ? (
-          <button type="button" onClick={portal.onHide} aria-label="Hide the help button" title="Hide the help button" className="flex h-9 w-9 items-center justify-center rounded-full border bg-background/95 text-muted-foreground shadow-md backdrop-blur transition hover:text-foreground">
+          <button type="button" onClick={portal.onHide} aria-label="Hide the help button" title="Hide the help button" className="flex h-9 w-9 lg:pointer-events-none lg:opacity-0 lg:group-focus-within/fab:pointer-events-auto lg:group-focus-within/fab:opacity-100 lg:group-hover/fab:pointer-events-auto lg:group-hover/fab:opacity-100 items-center justify-center rounded-full border bg-background/95 text-muted-foreground shadow-md backdrop-blur transition hover:text-foreground">
             <EyeOff className="h-4 w-4" aria-hidden />
           </button>
         ) : null}
@@ -265,7 +266,7 @@ export function SiteFab({ portal }: { portal?: PortalFab } = {}) {
               setView("menu");
               setOpen(true);
             }}
-            className="hidden rounded-full border bg-background/95 px-4 py-2.5 text-sm shadow-lg shadow-black/5 backdrop-blur transition hover:border-primary/40 sm:block"
+            className={cn("hidden rounded-full border bg-background/95 px-4 py-2.5 text-sm shadow-lg shadow-black/5 backdrop-blur transition hover:border-primary/40 sm:block", portal && "lg:pointer-events-none lg:opacity-0 lg:group-focus-within/fab:pointer-events-auto lg:group-focus-within/fab:opacity-100 lg:group-hover/fab:pointer-events-auto lg:group-hover/fab:opacity-100")}
           >
             Need help? <span className="font-semibold text-[hsl(36_60%_42%)] dark:text-brand-gold">Contact us</span>
           </button>

@@ -18,7 +18,8 @@ export const SAMPLE_NAME = "Pat";
 const laurie = getTeamMember("laurie-simons")!;
 const PLANNER = `${laurie.name}, ${laurie.credentials}`;
 export const sampleTeam: TeamCard[] = [
-  { role: "planner", name: PLANNER, title: laurie.title, photo: laurie.photo, phone: CONTACT.phone, email: CONTACT.email, bookingHref: laurie.booking ?? null },
+  { role: "planner", name: PLANNER, title: laurie.title, photo: laurie.photo, phone: CONTACT.phone, email: CONTACT.email, bookingHref: laurie.booking ?? null,
+    office: laurie.office ?? null, about: laurie.history[0] ?? null, hobbies: laurie.hobbies ?? null, profileHref: `/team/${laurie.slug}` },
   { role: "csa", name: "Sample CSA", title: "Client Service Associate", photo: null, phone: null, email: null, bookingHref: null },
 ];
 export function sampleMeeting(): MeetingCard {

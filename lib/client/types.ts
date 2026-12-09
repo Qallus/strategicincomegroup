@@ -37,7 +37,11 @@ export type PortalData = {
 };
 export type AuditRow = { id: number; action: string; actor: string; details: Record<string, unknown>; at: string };
 
-export type TeamCard = { role: TeamRole; name: string; title: string | null; photo: string | null; phone: string | null; email: string | null; bookingHref: string | null };
+export type TeamCard = {
+  role: TeamRole; name: string; title: string | null; photo: string | null; phone: string | null; email: string | null; bookingHref: string | null;
+  /** From their public team page, for My Team. */
+  office?: string | null; about?: string | null; hobbies?: string | null; profileHref?: string | null;
+};
 export type EventCard = { id: string; title: string; startAt: string; timezone: string; place: string; mine: string | null };
 export type ArticleCard = { title: string; href: string; date: string; minutes: number; image: string | null; excerpt: string };
 
