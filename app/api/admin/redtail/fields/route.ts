@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { errorMessage } from "@/lib/errors";
-import { redtailActivityShape } from "@/lib/redtail/shape";
+import { redtailActivityShape, redtailActivityTypes } from "@/lib/redtail/shape";
 import { requireSuperAdmin } from "@/lib/user-management/auth";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: msg }, { status: /authentication/i.test(msg) ? 401 : 403 });
   }
   try {
-    return NextResponse.json({ replies: await redtailActivityShape() }, { headers: { "cache-control": "no-store" } });
+    const [replies, types] = await Promise.all([redtailActivityShape(), redtailActivityTypes().catch(() => null)]);
+    return NextResponse.json({ activityTypes: types, replies }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     // Redtail's own error text can include record details, so it isn't passed on.
     console.error("[redtail fields]", e);

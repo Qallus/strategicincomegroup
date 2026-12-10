@@ -6,7 +6,7 @@ import { useDashboardActionToken } from "@/components/layout/dashboard-action-to
 import { Button } from "@/components/ui/button";
 import { Err, msg } from "./portal-dialogs";
 
-/** Super Admins: the field names in Redtail's activity replies. No client details. */
+/** Super Admins: the firm's activity type names and the field names in Redtail's activity replies. No client details. */
 export function RedtailCheck() {
   const token = useDashboardActionToken();
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export function RedtailCheck() {
             const res = await fetch("/api/admin/redtail/fields", { headers: { "x-sig-action-token": token }, cache: "no-store" });
             const json = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(json.error ?? "That didn't work.");
-            setText(JSON.stringify(json.replies, null, 2));
+            setText(JSON.stringify({ activityTypes: json.activityTypes, replies: json.replies }, null, 2));
           } catch (e) {
             setError(msg(e));
           }
