@@ -64,9 +64,9 @@ export const HOLIDAYS: HolidayDef[] = [
     key: "thanksgiving", name: "Thanksgiving", detail: "Wed–Fri", defaultOn: true, keywords: "black friday november",
     dates: (y) => { const d = nthWeekday(y, 11, 4, 4); return [iso(y, 11, d - 1), iso(y, 11, d), iso(y, 11, d + 1)]; },
   },
-  { key: "christmas_eve", name: "Christmas Eve", detail: "Dec 24 (weekdays)", defaultOn: false, keywords: "xmas december", dates: (y) => weekdayOnly(y, 12, 24) },
+  { key: "christmas_eve", name: "Christmas Eve", detail: "Dec 24 (weekdays)", defaultOn: true, keywords: "xmas december", dates: (y) => weekdayOnly(y, 12, 24) },
   { key: "christmas_day", name: "Christmas Day", detail: "Dec 25", defaultOn: true, keywords: "xmas december", dates: (y) => [observed(y, 12, 25)] },
-  { key: "new_years_eve", name: "New Year’s Eve", detail: "Dec 31 (weekdays)", defaultOn: false, keywords: "december", dates: (y) => weekdayOnly(y, 12, 31) },
+  { key: "new_years_eve", name: "New Year’s Eve", detail: "Dec 31 (weekdays)", defaultOn: true, keywords: "december", dates: (y) => weekdayOnly(y, 12, 31) },
 ];
 
 export const HOLIDAY_KEYS = HOLIDAYS.map((h) => h.key);
