@@ -37,6 +37,10 @@ export async function GET(request: Request) {
     const actor = await requireParticipantManager(request);
     if (actor.id !== saved.profileId) return done({ ms_error: "You signed in to the dashboard as someone else midway. Try again." });
     await completeSignIn(actor.id, code, saved.verifier, cloudRedirectUri(request));
+    // Put their upcoming bookings on their Outlook calendar (in the background).
+    void import("@/lib/microsoft/calendar")
+      .then((m) => m.syncUpcomingForHost(actor.id))
+      .catch((e) => console.error("[outlook] first sync failed", e instanceof Error ? e.message : e));
     return done({ ms_connected: "1" });
   } catch (e) {
     return done({ ms_error: e instanceof Error ? e.message : "Microsoft sign-in failed." });

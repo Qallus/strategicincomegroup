@@ -10,7 +10,23 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 // App registration + consent: Credentials → Microsoft (lib/credentials/catalog.ts).
 
 export const GRAPH = "https://graph.microsoft.com/v1.0";
-export const CLOUD_SCOPES = "openid profile email offline_access User.Read Files.ReadWrite.All Sites.ReadWrite.All";
+// One sign-in covers Cloud (files), Outlook calendar sync and Outlook mail. Every one of these
+// must be a delegated permission on the Entra app, with admin consent.
+export const MS_SCOPES =
+  "openid profile email offline_access User.Read Files.ReadWrite.All Sites.ReadWrite.All Calendars.ReadWrite Mail.ReadWrite Mail.Send";
+/** @deprecated Kept for older imports; the sign-in now asks for MS_SCOPES. */
+export const CLOUD_SCOPES = MS_SCOPES;
+
+/** What a stored sign-in allows, from the scopes Microsoft granted. Older sign-ins (Cloud only) need a reconnect. */
+export function grantedFeatures(scopes: string | null | undefined) {
+  const s = ` ${(scopes ?? "").toLowerCase()} `;
+  const has = (scope: string) => s.includes(` ${scope.toLowerCase()} `) || s.includes(`/${scope.toLowerCase()} `);
+  return {
+    files: has("Files.ReadWrite.All"),
+    calendar: has("Calendars.ReadWrite"),
+    mail: has("Mail.ReadWrite") && has("Mail.Send"),
+  };
+}
 const ENC = { provider: "microsoft_user", field: "refresh_token" };
 
 export class GraphError extends Error {
@@ -58,7 +74,7 @@ export function authorizeUrl(cfg: MicrosoftConfig, redirectUri: string, state: s
   u.searchParams.set("response_type", "code");
   u.searchParams.set("redirect_uri", redirectUri);
   u.searchParams.set("response_mode", "query");
-  u.searchParams.set("scope", CLOUD_SCOPES);
+  u.searchParams.set("scope", MS_SCOPES);
   u.searchParams.set("state", state);
   u.searchParams.set("code_challenge", challenge);
   u.searchParams.set("code_challenge_method", "S256");
@@ -72,7 +88,7 @@ async function tokenRequest(cfg: MicrosoftConfig, body: Record<string, string>):
   const res = await fetch(tokenUrl(cfg.tenantId), {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, scope: CLOUD_SCOPES, ...body }),
+    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, scope: MS_SCOPES, ...body }),
     cache: "no-store",
   });
   const json = (await res.json().catch(() => ({}))) as TokenResponse & { error?: string; error_description?: string };
@@ -134,13 +150,16 @@ export type ConnectionStatus = {
   name: string | null;
   siteUrl: string | null;
   clientsLibrary: string;
+  /** What this sign-in allows. False on a Cloud-only sign-in from before Outlook: reconnect to add it. */
+  features: { files: boolean; calendar: boolean; mail: boolean };
+  connectedAt: string | null;
 };
 
 export async function connectionStatus(profileId: string): Promise<ConnectionStatus> {
   const { config, missing } = await microsoftConfig();
   const { data } = await createSupabaseAdminClient()
     .from("microsoft_connections")
-    .select("email, display_name")
+    .select("email, display_name, scopes, connected_at")
     .eq("profile_id", profileId)
     .maybeSingle();
   return {
@@ -151,6 +170,8 @@ export async function connectionStatus(profileId: string): Promise<ConnectionSta
     name: data?.display_name ?? null,
     siteUrl: config?.siteUrl || null,
     clientsLibrary: config?.clientsLibrary ?? "Clients",
+    features: data ? grantedFeatures(data.scopes) : { files: false, calendar: false, mail: false },
+    connectedAt: data?.connected_at ?? null,
   };
 }
 
@@ -187,8 +208,9 @@ async function accessToken(profileId: string, force = false): Promise<string> {
   });
   try {
     const tokens = await tokenRequest(config, { grant_type: "refresh_token", refresh_token: refresh });
-    // Microsoft rotates refresh tokens; keep the newest.
+    // Microsoft rotates refresh tokens; keep the newest (and what it now allows).
     if (tokens.refresh_token && tokens.refresh_token !== refresh) await saveConnection(profileId, tokens);
+    else if (tokens.scope) await createSupabaseAdminClient().from("microsoft_connections").update({ scopes: tokens.scope }).eq("profile_id", profileId);
     accessCache.set(profileId, { token: tokens.access_token, expires: Date.now() + (tokens.expires_in - 120) * 1000 });
     return tokens.access_token;
   } catch (e) {
@@ -204,6 +226,7 @@ async function accessToken(profileId: string, force = false): Promise<string> {
 /** A Graph call as this staff member. `path` is relative to v1.0 (or a full URL, e.g. a nextLink). */
 export async function graph<T = unknown>(profileId: string, path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const url = path.startsWith("https://") ? path : `${GRAPH}${path}`;
+  if (!isGraphUrl(url)) throw new GraphError("That isn't a Microsoft Graph address.", 400, "bad_url");
   const { json, ...rest } = init;
   const call = async (token: string) =>
     fetch(url, {
@@ -214,7 +237,7 @@ export async function graph<T = unknown>(profileId: string, path: string, init: 
     });
   let res = await call(await accessToken(profileId));
   if (res.status === 401) res = await call(await accessToken(profileId, true));
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204 || res.status === 202) return undefined as T;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = (body as { error?: { code?: string; message?: string } }).error;
@@ -227,4 +250,27 @@ export async function graph<T = unknown>(profileId: string, path: string, init: 
     throw new GraphError(message, res.status, err?.code);
   }
   return body as T;
+}
+
+/**
+ * A raw Graph response as this staff member (file bytes, attachments). Only Graph v1.0 URLs
+ * are allowed, so a caller can never send the person's token anywhere else.
+ */
+export async function graphResponse(profileId: string, path: string, init: RequestInit = {}): Promise<Response> {
+  const url = path.startsWith("https://") ? path : `${GRAPH}${path}`;
+  if (!isGraphUrl(url)) throw new GraphError("That isn't a Microsoft Graph address.", 400, "bad_url");
+  const call = async (token: string) => fetch(url, { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) }, cache: "no-store" });
+  let res = await call(await accessToken(profileId));
+  if (res.status === 401) res = await call(await accessToken(profileId, true));
+  return res;
+}
+
+/** True only for https://graph.microsoft.com/v1.0/… (used to vet paging links a browser sends back). */
+export function isGraphUrl(url: string) {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "graph.microsoft.com" && u.pathname.startsWith("/v1.0/");
+  } catch {
+    return false;
+  }
 }

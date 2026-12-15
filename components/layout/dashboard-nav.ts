@@ -20,6 +20,7 @@ import {
   IdCard,
   Inbox,
   KeyRound,
+  Mail,
   MailCheck,
   Megaphone,
   MessagesSquare,
@@ -62,6 +63,7 @@ export const dashboardNav: NavEntry[] = [
   { kind: "item", href: "/dashboard/cloud", label: "Cloud", icon: Cloud },
   {
     kind: "group", label: "Communications", icon: MessagesSquare, items: [
+      { href: "/dashboard/outlook", label: "Outlook", icon: Mail },
       { href: "/dashboard/emails", label: "Emails", icon: MailCheck, permission: PERMISSIONS.MANAGE_SETTINGS },
       { href: "/dashboard/direct-messages", label: "Direct Messages", icon: MessageSquareText },
       { href: "/dashboard/sms", label: "SMS", icon: MessageSquare, permission: PERMISSIONS.MANAGE_SETTINGS },

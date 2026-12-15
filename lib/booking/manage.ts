@@ -206,7 +206,10 @@ export async function rescheduleBooking(opts: {
   const { data, error } = await sb.rpc("booking_reschedule", { p_booking_id: booking.id, p_start: startIso, p_end: endIso });
   if (!error) {
     const row = (Array.isArray(data) ? data[0] : data) as Booking | undefined;
-    if (row) return { booking: row, previous };
+    if (row) {
+      void import("@/lib/microsoft/calendar").then((m) => m.queueOutlookSync(booking.id)).catch(() => undefined);
+      return { booking: row, previous };
+    }
   }
   if (error && /slot_taken/i.test(error.message)) throw new SlotTakenError();
   if (error && /booking_canceled/i.test(error.message)) throw new Error("This appointment was cancelled.");

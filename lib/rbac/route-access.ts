@@ -24,6 +24,7 @@ const RULES: [string, Permission | "staff"][] = [
   ["/dashboard/emails", PERMISSIONS.MANAGE_SETTINGS],
   ["/dashboard/form-submissions", "staff"],
   ["/dashboard/media-studio", PERMISSIONS.MANAGE_SETTINGS],
+  ["/dashboard/outlook", "staff"],
   ["/dashboard/plans", "staff"],
   ["/dashboard/project-manager", "staff"],
   ["/dashboard/reports", PERMISSIONS.VIEW_REPORTS],

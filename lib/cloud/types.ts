@@ -52,6 +52,9 @@ export type CloudStatus = {
   name: string | null;
   siteUrl: string | null;
   clientsLibrary: string;
+  /** What this sign-in allows; a Cloud-only sign-in from before Outlook needs a reconnect. */
+  features?: { files: boolean; calendar: boolean; mail: boolean };
+  connectedAt?: string | null;
 };
 
 /** Upload chunk size: a multiple of 320 KiB, as Microsoft requires (5 MiB). */

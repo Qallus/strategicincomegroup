@@ -208,7 +208,7 @@ export async function calendarTypeIds(type: Pick<BookingType, "id" | "host_slug"
 
 /** Active bookings that block time on this page's planner calendar (optionally excluding one booking). */
 export async function loadBlockingBookings(
-  type: Pick<BookingType, "id" | "host_slug">, fromIso: string, toIso: string, excludeBookingId?: string,
+  type: Pick<BookingType, "id" | "host_slug"> & Partial<Pick<BookingType, "host_staff_id">>, fromIso: string, toIso: string, excludeBookingId?: string,
 ): Promise<Booking[]> {
   const ids = await calendarTypeIds(type);
   let q = createSupabaseAdminClient()
@@ -219,14 +219,27 @@ export async function loadBlockingBookings(
     .gte("end_at", fromIso)
     .lte("start_at", toIso);
   if (excludeBookingId) q = q.neq("id", excludeBookingId);
-  const { data, error } = await q;
+  const [{ data, error }, busy] = await Promise.all([q, outlookBusyFor(type, fromIso, toIso)]);
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as Booking[];
+  // The planner's busy time in Outlook blocks slots too (empty when they haven't connected).
+  return [...((data ?? []) as unknown as Booking[]), ...(busy as unknown as Booking[])];
+}
+
+/** Outlook busy blocks, loaded lazily (lib/microsoft/calendar imports this module's neighbours). */
+async function outlookBusyFor(type: Pick<BookingType, "id" | "host_slug"> & Partial<Pick<BookingType, "host_staff_id">>, fromIso: string, toIso: string) {
+  const { outlookBusy } = await import("@/lib/microsoft/calendar");
+  return outlookBusy(type, fromIso, toIso);
+}
+
+/** Keep the booking's Outlook event in step (never blocks or fails the booking). */
+function queueOutlook(bookingId: string) {
+  void import("@/lib/microsoft/calendar").then((m) => m.queueOutlookSync(bookingId)).catch((e) => console.error("[outlook] could not queue sync", e));
 }
 
 /** True when [start, end) overlaps an active booking on the planner's calendar. */
 export async function hasCalendarClash(
-  type: Pick<BookingType, "id" | "host_slug">, startIso: string, endIso: string, excludeBookingId?: string,
+  type: Pick<BookingType, "id" | "host_slug"> & Partial<Pick<BookingType, "host_staff_id">>, startIso: string, endIso: string, excludeBookingId?: string,
+  opts: { outlook?: boolean } = {},
 ): Promise<boolean> {
   const ids = await calendarTypeIds(type);
   let q = createSupabaseAdminClient()
@@ -239,7 +252,12 @@ export async function hasCalendarClash(
     .limit(1);
   if (excludeBookingId) q = q.neq("id", excludeBookingId);
   const { data } = await q;
-  return Boolean(data && data.length);
+  if (data && data.length) return true;
+  if (!opts.outlook) return false;
+  // Someone booking themselves can't take time the planner has blocked in Outlook.
+  const busy = await outlookBusyFor(type, startIso, endIso);
+  const s = Date.parse(startIso), e = Date.parse(endIso);
+  return busy.some((b) => Date.parse(b.start_at) < e && Date.parse(b.end_at) > s);
 }
 
 export async function loadBookingsForType(bookingTypeId: string, fromIso: string, toIso: string): Promise<Booking[]> {
@@ -289,7 +307,12 @@ export async function createBooking(input: {
   const sb = createSupabaseAdminClient();
 
   // Double-booking guard: reject if any active booking overlaps this slot on the planner's calendar.
-  if (await hasCalendarClash({ id: input.booking_type_id, host_slug: input.host_slug ?? null }, input.start_at, input.end_at)) {
+  // Staff (dashboard, MCP) may book over Outlook busy time on purpose; clients may not.
+  const selfBooked = !["mcp", "staff", "dashboard"].includes(String(input.source ?? "public"));
+  if (await hasCalendarClash(
+    { id: input.booking_type_id, host_slug: input.host_slug ?? null, host_staff_id: input.host_staff_id ?? null },
+    input.start_at, input.end_at, undefined, { outlook: selfBooked },
+  )) {
     throw new Error("That time was just taken. Please pick another slot.");
   }
 
@@ -344,6 +367,7 @@ export async function createBooking(input: {
   // The database re-checks inside the save (202612030350), so two people can't win one slot.
   if (error && /slot_taken/.test(error.message)) throw new Error("That time was just taken. Please pick another slot.");
   if (error) throw new Error(error.message);
+  queueOutlook(String((data as { id: string }).id));
   return data as unknown as Booking;
 }
 
@@ -383,10 +407,15 @@ export async function updateBooking(id: string, patch: Record<string, unknown>):
     ({ error } = await sb.from("bookings").update(allowed).eq("id", id));
   }
   if (error) throw new Error(error.message);
+  if (Object.keys(patch).some((k) => OUTLOOK_FIELDS.has(k))) queueOutlook(id);
 }
+
+/** Booking fields the Outlook event shows. */
+const OUTLOOK_FIELDS = new Set(["status", "start_at", "end_at", "location_details", "invitee_name", "invitee_email", "invitee_phone", "host_staff_id"]);
 
 export async function deleteBooking(id: string): Promise<void> {
   const sb = createSupabaseAdminClient();
+  await import("@/lib/microsoft/calendar").then((m) => m.removeBookingFromOutlook(id)).catch(() => undefined);
   const { error } = await sb.from("bookings").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
