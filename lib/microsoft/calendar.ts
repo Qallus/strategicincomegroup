@@ -220,6 +220,25 @@ export async function outlookBusy(
   }
 }
 
+/**
+ * For the signed-in planner's own check (Settings): their Outlook busy blocks and how many
+ * events Outlook returned, WITHOUT swallowing errors. Times only; never subjects.
+ */
+export async function checkMyBusy(profileId: string, fromIso: string, toIso: string) {
+  busyCache.clear();
+  const raw = await graph<{ value?: GraphEvent[] }>(
+    profileId,
+    `/me/calendarView?${new URLSearchParams({ startDateTime: fromIso, endDateTime: toIso, $select: "id,showAs,isCancelled,start,end", $top: "200" })}`,
+    { headers: { Prefer: 'outlook.timezone="UTC"' } },
+  );
+  const blocks = await busyBlocks(profileId, fromIso, toIso);
+  return {
+    eventsInOutlook: (raw.value ?? []).length,
+    shownAs: (raw.value ?? []).map((e) => String(e.showAs ?? "")),
+    busy: blocks.map((b) => ({ start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() })),
+  };
+}
+
 type GraphEvent = { id: string; showAs?: string; isCancelled?: boolean; start: { dateTime: string }; end: { dateTime: string } };
 
 async function busyBlocks(profileId: string, fromIso: string, toIso: string) {
