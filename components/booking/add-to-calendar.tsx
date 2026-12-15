@@ -38,8 +38,10 @@ function AppleMark() {
  * Google / Outlook / Apple / .ics. Apple Calendar and "ICS file" both use the .ics —
  * from `icsHref` (a server URL, e.g. the manage link's ?view=ics) or built in the browser.
  */
-export function AddToCalendar({ event, icsHref, className, label = "Add to your calendar" }: {
+export function AddToCalendar({ event, icsHref, className, label = "Add to your calendar", compact = false }: {
   event: CalendarEvent; icsHref?: string | null; className?: string; label?: string;
+  /** Narrow places (a sidebar card): two buttons per row instead of four. */
+  compact?: boolean;
 }) {
   function download() {
     const blob = new Blob([buildIcs(event)], { type: "text/calendar;charset=utf-8" });
@@ -64,7 +66,7 @@ export function AddToCalendar({ event, icsHref, className, label = "Add to your 
   return (
     <div className={className}>
       <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><CalendarPlus className="h-4 w-4 text-gold" aria-hidden /> {label}</p>
-      <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4")}>
+      <div className={cn("grid grid-cols-2 gap-2", !compact && "sm:grid-cols-4")}>
         <Button asChild variant="outline" size="sm" className="h-10 gap-1.5 px-2">
           <a href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer"><GoogleMark /> Google</a>
         </Button>

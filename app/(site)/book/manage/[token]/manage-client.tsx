@@ -332,7 +332,7 @@ export function ManageClient(props: {
           </div>
           {!cancelled && !past ? (
             <div className="border-t p-5">
-              <AddToCalendar event={calEvent} icsHref={`/api/booking/manage/${token}?view=ics`} label="Add to calendar" />
+              <AddToCalendar event={calEvent} icsHref={`/api/booking/manage/${token}?view=ics`} label="Add to calendar" compact />
             </div>
           ) : null}
         </div>

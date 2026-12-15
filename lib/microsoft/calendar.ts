@@ -232,7 +232,19 @@ export async function checkMyBusy(profileId: string, fromIso: string, toIso: str
     { headers: { Prefer: 'outlook.timezone="UTC"' } },
   );
   const blocks = await busyBlocks(profileId, fromIso, toIso);
+  // Every calendar in the mailbox, with how many events each has in the window (names and counts only).
+  const cals = await graph<{ value?: { id: string; name?: string; isDefaultCalendar?: boolean }[] }>(profileId, "/me/calendars?$select=id,name,isDefaultCalendar&$top=50");
+  const calendars = await Promise.all(
+    (cals.value ?? []).map(async (c) => {
+      const r = await graph<{ value?: unknown[] }>(
+        profileId,
+        `/me/calendars/${encodeURIComponent(c.id)}/calendarView?${new URLSearchParams({ startDateTime: fromIso, endDateTime: toIso, $select: "id", $top: "200" })}`,
+      ).catch(() => ({ value: [] }));
+      return { name: c.name ?? "(no name)", isDefault: Boolean(c.isDefaultCalendar), events: (r.value ?? []).length };
+    }),
+  );
   return {
+    calendars,
     eventsInOutlook: (raw.value ?? []).length,
     shownAs: (raw.value ?? []).map((e) => String(e.showAs ?? "")),
     busy: blocks.map((b) => ({ start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() })),
