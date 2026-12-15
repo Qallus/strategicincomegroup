@@ -2,24 +2,30 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { loadAvailability, loadDateOverrides } from "@/lib/booking/data";
 import type { AvailabilityRule, BookingType, DateOverride } from "@/lib/booking/types";
+import { DEFAULT_HOLIDAYS, holidayChoice, holidayDates, type HolidayKey } from "@/lib/booking/holidays";
 
 // When can a booking page be booked? In order:
 //   1. Weekly hours: the planner's Work schedule (My Profile → Schedule) when they've switched
 //      "Use my work schedule for bookings" on; otherwise the booking page's own hours.
-//   2. Day overrides: the page's own, plus the planner's personal ones (days off, blocked time,
-//      extra hours), which apply to every page they host.
-//   3. Existing bookings, and (when switched on) busy time in their Outlook calendar
-//      — see loadBlockingBookings / lib/microsoft/calendar.ts.
+//   2. Office holidays (SIG's defaults, or the planner's own picks), then day overrides: the page's
+//      own, plus the planner's personal ones (days off, blocked time, extra hours) for every page
+//      they host. A personal "extra hours" entry opens a holiday back up for that person.
+//   3. Existing bookings, and (when switched on) busy time in their Redtail calendar (Production)
+//      and Outlook calendar — see loadBlockingBookings, lib/redtail/calendar.ts, lib/microsoft/calendar.ts.
 
 const DAY_INDEX: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 const db = () => createSupabaseAdminClient();
 const missing = (e: { code?: string; message?: string } | null) =>
-  Boolean(e && (e.code === "42703" || e.code === "42P01" || e.code === "PGRST204" || e.code === "PGRST205" || /booking_use_schedule|booking_check_outlook|staff_availability_overrides/.test(e.message ?? "")));
+  Boolean(e && (e.code === "42703" || e.code === "42P01" || e.code === "PGRST204" || e.code === "PGRST205" || /booking_use_schedule|booking_check_outlook|booking_check_redtail|booking_holidays|redtail_user_id|staff_availability_overrides/.test(e.message ?? "")));
 
 export type StaffBookingSettings = {
   profileId: string;
   useSchedule: boolean;
   checkOutlook: boolean;
+  /** Redtail activities block slots (default on; only once Redtail Production is connected). */
+  checkRedtail: boolean;
+  /** Office holidays they're closed on (SIG's defaults until they change them). */
+  holidays: HolidayKey[];
   workDays: string[];
   startTime: string | null;
   closeTime: string | null;
@@ -35,20 +41,25 @@ export async function hostProfileId(type: Pick<BookingType, "host_staff_id" | "h
 
 /** A staff member's booking switches and work schedule. Defaults (schedule off, Outlook on) before the migration. */
 export async function staffBookingSettings(profileId: string): Promise<StaffBookingSettings> {
-  const full = await db()
-    .from("employee_profiles")
-    .select("work_days, start_time, close_time, booking_use_schedule, booking_check_outlook")
-    .eq("profile_id", profileId)
-    .maybeSingle();
-  let row = full.data as Record<string, unknown> | null;
-  if (full.error && missing(full.error)) {
-    const basic = await db().from("employee_profiles").select("work_days, start_time, close_time").eq("profile_id", profileId).maybeSingle();
-    row = basic.data as Record<string, unknown> | null;
+  // Newest columns first; each fallback drops the columns a later migration adds.
+  const selects = [
+    "work_days, start_time, close_time, booking_use_schedule, booking_check_outlook, booking_check_redtail, booking_holidays",
+    "work_days, start_time, close_time, booking_use_schedule, booking_check_outlook",
+    "work_days, start_time, close_time",
+  ];
+  let row: Record<string, unknown> | null = null;
+  for (const cols of selects) {
+    const r = await db().from("employee_profiles").select(cols).eq("profile_id", profileId).maybeSingle();
+    if (r.error && missing(r.error)) continue;
+    row = (r.data as Record<string, unknown> | null) ?? null;
+    break;
   }
   return {
     profileId,
     useSchedule: row?.booking_use_schedule === true,
     checkOutlook: row?.booking_check_outlook !== false,
+    checkRedtail: row?.booking_check_redtail !== false,
+    holidays: holidayChoice(row?.booking_holidays ?? null),
     workDays: Array.isArray(row?.work_days) ? (row!.work_days as string[]) : [],
     startTime: typeof row?.start_time === "string" ? (row.start_time as string).slice(0, 5) : null,
     closeTime: typeof row?.close_time === "string" ? (row.close_time as string).slice(0, 5) : null,
@@ -92,10 +103,13 @@ export async function loadEffectiveAvailability(type: BookingType): Promise<{
   source: "work_schedule" | "page";
 }> {
   const [pageRules, pageOverrides, host] = await Promise.all([loadAvailability(type.id), loadDateOverrides(type.id), hostProfileId(type)]);
-  if (!host) return { rules: pageRules, overrides: pageOverrides, source: "page" };
+  if (!host) return { rules: pageRules, overrides: [...holidayOverrides(type.id, DEFAULT_HOLIDAYS), ...pageOverrides], source: "page" };
 
   const [settings, personal] = await Promise.all([staffBookingSettings(host), loadStaffOverrides(host)]);
+  // A personal "extra hours" entry on a holiday means they're working it: drop that holiday.
+  const working = new Set(personal.filter((o) => o.is_available).map((o) => o.override_date));
   const overrides: DateOverride[] = [
+    ...holidayOverrides(type.id, settings.holidays).filter((o) => !working.has(o.override_date)),
     ...pageOverrides,
     ...personal.map((o) => ({ ...o, booking_type_id: type.id })),
   ];
@@ -112,6 +126,16 @@ export async function loadEffectiveAvailability(type: BookingType): Promise<{
       is_active: true,
     }));
   return { rules, overrides, source: "work_schedule" };
+}
+
+/** Holidays as whole-day closures, from today through the next 13 months. */
+function holidayOverrides(typeId: string, keys: HolidayKey[]): DateOverride[] {
+  const today = new Date().toISOString().slice(0, 10);
+  const until = new Date(Date.now() + 400 * 86_400_000).toISOString().slice(0, 10);
+  return holidayDates(keys, today, until).map((h) => ({
+    id: `holiday-${h.key}-${h.date}`, booking_type_id: typeId, override_date: h.date,
+    is_available: false, start_time: null, end_time: null, note: h.name,
+  }));
 }
 
 // ── Overrides: create / delete ──────────────────────────────────────────────

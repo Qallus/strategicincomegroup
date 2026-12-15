@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Clock, ExternalLink, Eye, EyeOff, GripVertical,
-  CalendarOff, CalendarPlus, ImagePlus, Images, Link2, Linkedin, Loader2, Mail, MapPin, Phone, Plus, RotateCcw, Save,
+  CalendarOff, CalendarPlus, ChevronDown, ImagePlus, Search, Images, Link2, Linkedin, Loader2, Mail, MapPin, Phone, Plus, RotateCcw, Save,
   Sparkles, Trash2, Upload, UserRound, X,
 } from "lucide-react";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
@@ -24,6 +24,9 @@ import {
   type EmployeeProfile,
 } from "@/lib/team/fields";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DEFAULT_HOLIDAYS, HOLIDAYS, holidayChoice, nextHolidayDates, type HolidayKey } from "@/lib/booking/holidays";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 type Draft = {
@@ -33,7 +36,7 @@ type Draft = {
   why_love_job: string; favorite_quote: string;
   phone: string; email: string; linkedin_url: string;
   work_days: string[]; start_time: string; close_time: string;
-  booking_use_schedule: boolean; booking_check_outlook: boolean;
+  booking_use_schedule: boolean; booking_check_outlook: boolean; booking_check_redtail: boolean; booking_holidays: string[];
   is_published: boolean;
   slug: string; team_group: string; booking_href: string; sort_order: string; account_email: string;
 };
@@ -67,6 +70,8 @@ function toDraft(p: EmployeeProfile | null, defaults: { firstName: string; lastN
     close_time: p?.close_time?.slice(0, 5) ?? "",
     booking_use_schedule: p?.booking_use_schedule ?? false,
     booking_check_outlook: p?.booking_check_outlook ?? true,
+    booking_check_redtail: p?.booking_check_redtail ?? true,
+    booking_holidays: holidayChoice(p?.booking_holidays ?? null),
     is_published: p?.is_published ?? false,
     slug: p?.slug ?? "",
     team_group: p?.team_group ?? "admin",
@@ -782,12 +787,30 @@ export function EmployeeProfileEditor({ initial, mode, isAdmin, defaults, accoun
                   : "Set your work days, start and close time above first. Until then your booking pages keep their own hours."}
               />
               <BookingSwitch
+                checked={draft.booking_check_redtail}
+                disabled={saving}
+                onChange={(v) => { set("booking_check_redtail", v); void save(["booking_check_redtail"], { booking_check_redtail: v }); }}
+                title="Check my Redtail calendar for busy times"
+                body="Redtail is SIG’s main calendar: your Redtail appointments hide those times. Starts working when SIG’s Redtail account is connected; your Redtail login is matched by email."
+              />
+              <BookingSwitch
                 checked={draft.booking_check_outlook}
                 disabled={saving}
                 onChange={(v) => { set("booking_check_outlook", v); void save(["booking_check_outlook"], { booking_check_outlook: v }); }}
                 title="Check my Outlook calendar for busy times"
                 body="Anything marked Busy, Tentative or Away in your Microsoft 365 calendar hides those times. Needs your Microsoft 365 account connected in Settings."
               />
+              <div className="rounded-xl border p-4">
+                <p className="text-sm font-medium">Office holidays</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Clients can’t book you on these days. SIG’s national holidays are on by default. Working one anyway? Add extra hours for that day below. Weekends stay closed unless they’re in your work days.</p>
+                <div className="mt-3">
+                  <HolidayPicker
+                    value={draft.booking_holidays as HolidayKey[]}
+                    disabled={saving}
+                    onCommit={(next) => { set("booking_holidays", next); void save(["booking_holidays"], { booking_holidays: next }); }}
+                  />
+                </div>
+              </div>
               {dirtyKeys.some((k) => k === "work_days" || k === "start_time" || k === "close_time") && draft.booking_use_schedule ? (
                 <p className="text-xs font-medium text-gold">Save your schedule changes for them to reach your booking pages.</p>
               ) : null}
@@ -1018,5 +1041,92 @@ function TimeOffCard({ profileId, isSelf, token }: { profileId: string | null; i
         </div>
       )}
     </SectionCard>
+  );
+}
+
+// ── Holiday multi-select (search + checkboxes; saves when the list closes) ───
+
+function fmtShortDay(d: string) {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+}
+
+function HolidayPicker({ value, onCommit, disabled }: { value: HolidayKey[]; onCommit: (next: HolidayKey[]) => void; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<HolidayKey[]>(value);
+  useEffect(() => { if (!open) setPicked(value); }, [value, open]);
+  const today = new Date().toISOString().slice(0, 10);
+  const next = useMemo(() => nextHolidayDates(today), [today]);
+  const q = query.trim().toLowerCase();
+  const shown = HOLIDAYS.filter((h) => !q || `${h.name} ${h.detail} ${h.keywords ?? ""}`.toLowerCase().includes(q));
+  const toggle = (k: HolidayKey) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+  function close(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (nextOpen) return;
+    setQuery("");
+    if (!sameSet(picked, value)) onCommit(HOLIDAYS.map((h) => h.key).filter((k) => picked.includes(k)));
+  }
+
+  const names = HOLIDAYS.filter((h) => value.includes(h.key)).map((h) => h.name);
+  const label = value.length === 0 ? "No holidays closed" : value.length === HOLIDAYS.length ? "All holidays closed" : `${value.length} holidays closed`;
+
+  return (
+    <Popover open={open} onOpenChange={close}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          className="flex w-full max-w-xl items-center justify-between gap-3 rounded-lg border border-input bg-background px-3 py-2 text-left text-sm shadow-sm transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        >
+          <span className="min-w-0">
+            <span className="block font-medium">{label}</span>
+            {names.length ? <span className="block truncate text-xs text-muted-foreground">{names.join(", ")}</span> : null}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(26rem,calc(100vw-2rem))] p-0">
+        <div className="border-b p-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search holidays…" aria-label="Search holidays" className="h-9 pl-8" />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs">
+            <button type="button" className="text-primary hover:underline" onClick={() => setPicked(HOLIDAYS.map((h) => h.key))}>Select all</button>
+            <button type="button" className="text-muted-foreground hover:text-foreground hover:underline" onClick={() => setPicked([])}>Clear</button>
+            <button type="button" className="text-muted-foreground hover:text-foreground hover:underline" onClick={() => setPicked(DEFAULT_HOLIDAYS)}>SIG defaults</button>
+            <span className="ml-auto tabular-nums text-muted-foreground">{picked.length} of {HOLIDAYS.length}</span>
+          </div>
+        </div>
+        <ul role="listbox" aria-multiselectable="true" aria-label="Office holidays" className="max-h-80 overflow-y-auto p-1">
+          {shown.length === 0 ? <li className="px-3 py-6 text-center text-sm text-muted-foreground">No holiday matches “{query}”.</li> : null}
+          {shown.map((h) => {
+            const on = picked.includes(h.key);
+            const dates = next[h.key] ?? [];
+            return (
+              <li key={h.key} role="option" aria-selected={on}>
+                <label className={cn("flex cursor-pointer items-start gap-3 rounded-md px-2.5 py-2 hover:bg-muted/60", on && "bg-primary/5")}>
+                  <Checkbox checked={on} onChange={() => toggle(h.key)} className="mt-0.5" aria-label={h.name} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-sm font-medium">{h.name}</span>
+                      <span className="text-xs text-muted-foreground">{h.detail}</span>
+                    </span>
+                    {dates.length ? <span className="block text-xs text-muted-foreground">Next: {dates.map(fmtShortDay).join(", ")}</span> : null}
+                  </span>
+                  {!h.defaultOn ? <span className="shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] text-muted-foreground">Optional</span> : null}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex items-center justify-between gap-2 border-t p-2">
+          <span className="px-1 text-xs text-muted-foreground">Weekend holidays close the nearest weekday.</span>
+          <Button type="button" size="sm" onClick={() => close(false)}>Done</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

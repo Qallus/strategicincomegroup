@@ -235,10 +235,18 @@ export async function loadBlockingBookings(
   return [...((data ?? []) as unknown as Booking[]), ...(busy as unknown as Booking[])];
 }
 
-/** Outlook busy blocks, loaded lazily (lib/microsoft/calendar imports this module's neighbours). */
+/**
+ * The planner's busy time outside the dashboard: their Redtail calendar (SIG's main calendar,
+ * Production only) and their Outlook calendar. Each can be switched off per person; each falls
+ * back to [] on any error. Loaded lazily (those modules import this module's neighbours).
+ */
 async function outlookBusyFor(type: Pick<BookingType, "id" | "host_slug"> & Partial<Pick<BookingType, "host_staff_id">>, fromIso: string, toIso: string) {
-  const { outlookBusy } = await import("@/lib/microsoft/calendar");
-  return outlookBusy(type, fromIso, toIso);
+  const [{ outlookBusy }, { redtailBusy }, { hostProfileId }] = await Promise.all([
+    import("@/lib/microsoft/calendar"), import("@/lib/redtail/calendar"), import("@/lib/booking/schedule"),
+  ]);
+  const host = await hostProfileId({ host_staff_id: type.host_staff_id ?? null, host_slug: type.host_slug ?? null }).catch(() => null);
+  const [outlook, redtail] = await Promise.all([outlookBusy(type, fromIso, toIso), redtailBusy(host, fromIso, toIso)]);
+  return [...outlook, ...redtail];
 }
 
 /** Keep the booking's Outlook event in step (never blocks or fails the booking). */

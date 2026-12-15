@@ -150,11 +150,17 @@ export async function updateEmployeeProfile(
   }
 
   // Booking switches need 202612150420. Before it runs, keep the defaults quietly; explain a real change.
-  const BOOKING_DEFAULTS = { booking_use_schedule: false, booking_check_outlook: true } as const;
-  for (const k of Object.keys(BOOKING_DEFAULTS) as (keyof typeof BOOKING_DEFAULTS)[]) {
-    if (patch[k] === undefined || k in before) continue;
-    if (patch[k] !== BOOKING_DEFAULTS[k]) throw new Error("Booking availability switches need the staff availability database update (202612150420). Ask an admin to run it.");
-    delete patch[k];
+  const BOOKING_DEFAULTS: Record<string, [unknown, string]> = {
+    booking_use_schedule: [false, "202612150420_staff_availability.sql"],
+    booking_check_outlook: [true, "202612150420_staff_availability.sql"],
+    booking_check_redtail: [true, "202612150430_booking_holidays_redtail.sql"],
+    booking_holidays: [undefined, "202612150430_booking_holidays_redtail.sql"],
+  };
+  const p = patch as Record<string, unknown>;
+  for (const [k, [def, file]] of Object.entries(BOOKING_DEFAULTS)) {
+    if (p[k] === undefined || k in before) continue;
+    if (p[k] !== def) throw new Error(`This booking setting needs a database update first (${file}). Ask an admin to run it.`);
+    delete p[k];
   }
 
   const changed = Object.keys(patch).filter(

@@ -1,3 +1,4 @@
+import { HOLIDAY_KEYS, isHolidayKey } from "@/lib/booking/holidays";
 // Employee profile fields — shared by the dashboard editor (client), the API
 // routes and the MCP tools. No server imports here.
 import type { TeamMember } from "@/lib/public-site/team";
@@ -53,6 +54,12 @@ export type EmployeeProfile = {
   booking_use_schedule?: boolean;
   /** Busy time in their Outlook calendar blocks booking slots (202612150420). */
   booking_check_outlook?: boolean;
+  /** Redtail activities block booking slots (202612150430). */
+  booking_check_redtail?: boolean;
+  /** Office holidays they're closed on; null = SIG's defaults (202612150430). */
+  booking_holidays?: string[] | null;
+  /** Their Redtail login, matched by email (202612150430). */
+  redtail_user_id?: number | null;
   team_group: (typeof TEAM_GROUPS)[number];
   booking_href: string | null;
   is_published: boolean;
@@ -69,7 +76,7 @@ export const SELF_FIELDS = [
   "experience", "inspires", "hobbies", "best_purchase", "favorite_destination", "why_love_job", "favorite_quote",
   "phone", "email", "linkedin_url",
   "work_days", "start_time", "close_time",
-  "booking_use_schedule", "booking_check_outlook",
+  "booking_use_schedule", "booking_check_outlook", "booking_check_redtail", "booking_holidays",
   "is_published",
 ] as const;
 /** Extra fields only admins may change. */
@@ -194,7 +201,12 @@ export function sanitizePatch(input: Record<string, unknown>, opts: { admin: boo
     if (s && !TIME_RE.test(s)) throw new Error(`${k} must be 24-hour HH:MM, e.g. 08:30 or 17:00.`);
     out[k] = s ? s.slice(0, 5) : null;
   }
-  for (const k of ["booking_use_schedule", "booking_check_outlook"] as const) {
+  if (has("booking_holidays")) {
+    const list = Array.isArray(input.booking_holidays) ? input.booking_holidays : [];
+    for (const k of list) if (!isHolidayKey(k)) throw new Error("booking_holidays has an unknown holiday.");
+    out.booking_holidays = HOLIDAY_KEYS.filter((k) => list.includes(k));
+  }
+  for (const k of ["booking_use_schedule", "booking_check_outlook", "booking_check_redtail"] as const) {
     if (has(k)) out[k] = input[k] === true || input[k] === "true";
   }
   if (has("is_published")) out.is_published = input.is_published === true || input.is_published === "true";
