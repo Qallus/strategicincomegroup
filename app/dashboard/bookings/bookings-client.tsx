@@ -24,6 +24,7 @@ import { OFFICES } from "@/lib/public-site/site-data";
 import { TEAM } from "@/lib/public-site/team";
 import type { PlannerLink, StaffOption } from "@/lib/booking/data";
 import { AppointmentsPanel } from "./appointments-panel";
+import { OutreachPanel } from "./outreach-panel";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -112,7 +113,7 @@ function Pill({ status }: { status: string }) {
   return <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium capitalize", statusClass[status] ?? "bg-muted text-muted-foreground")}>{status.replace(/_/g, " ")}</span>;
 }
 
-type Tab = "appointments" | "types" | "bookings" | "events";
+type Tab = "appointments" | "outreach" | "types" | "bookings" | "events";
 
 export function BookingsClient({ initialData, staffOptions, isAdmin = true, meId = null, plannerLinks = [] }: {
   initialData: BookingManagerData; staffOptions: StaffOption[]; isAdmin?: boolean; meId?: string | null; plannerLinks?: PlannerLink[];
@@ -124,7 +125,12 @@ export function BookingsClient({ initialData, staffOptions, isAdmin = true, meId
   const [events, setEvents] = React.useState<EventItem[]>(initialData.events);
   const [error, setError] = React.useState<string | null>(null);
   const [origin, setOrigin] = React.useState("");
-  React.useEffect(() => setOrigin(window.location.origin), []);
+  React.useEffect(() => {
+    setOrigin(window.location.origin);
+    // Deep link from the "needs you" alert: /dashboard/bookings?tab=outreach
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "outreach" || t === "types" || t === "bookings" || t === "events") setTab(t);
+  }, []);
 
   // modals
   const [editType, setEditType] = React.useState<Partial<BookingType> | null>(null);
@@ -204,7 +210,7 @@ export function BookingsClient({ initialData, staffOptions, isAdmin = true, meId
   const nowIsoTab = new Date().toISOString();
   const tabCount: Record<Tab, number> = {
     appointments: bookings.filter((b) => b.status !== "canceled" && b.end_at >= nowIsoTab).length,
-    types: types.length, bookings: bookings.length, events: events.length,
+    types: types.length, bookings: bookings.length, events: events.length, outreach: -1,
   };
 
   return (
@@ -212,9 +218,9 @@ export function BookingsClient({ initialData, staffOptions, isAdmin = true, meId
       {/* Tabs */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Section" className="flex max-w-full items-center overflow-x-auto rounded-lg border border-border bg-card p-0.5 text-xs [scrollbar-width:none]">
-          {([["appointments", isAdmin ? "Appointments" : "My appointments"], ["types", "Booking Pages"], ["bookings", "All bookings"], ["events", "Events"]] as [Tab, string][]).map(([k, l]) => (
+          {([["appointments", isAdmin ? "Appointments" : "My appointments"], ["outreach", "Outreach"], ["types", "Booking Pages"], ["bookings", "All bookings"], ["events", "Events"]] as [Tab, string][]).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 font-medium", tab === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
-              {l}<span className="tabular-nums opacity-60">{tabCount[k]}</span>
+              {l}{tabCount[k] >= 0 && <span className="tabular-nums opacity-60">{tabCount[k]}</span>}
             </button>
           ))}
         </div>
@@ -233,6 +239,7 @@ export function BookingsClient({ initialData, staffOptions, isAdmin = true, meId
           token={token} onChanged={reloadBookings} plannerLinks={plannerLinks}
         />
       )}
+      {tab === "outreach" && <OutreachPanel token={token} />}
       {tab === "types" && (
         <TypesList
           types={types} bookings={bookings} origin={origin}

@@ -8,6 +8,7 @@ import { birthdayTools } from "./tools-birthdays";
 import { cloudTools } from "./tools-cloud";
 import { blogTools } from "./tools-blog";
 import { bookingTools } from "./tools-booking";
+import { outreachTools } from "./tools-outreach";
 import { careersTools } from "./tools-careers";
 import { contactTools } from "./tools-contacts";
 import { eventTools } from "./tools-events";
@@ -33,6 +34,7 @@ export function allTools(): McpTool[] {
       ...cloudTools(),
       ...formTools(),
       ...bookingTools(),
+      ...outreachTools(),
       ...eventTools(),
       ...blogTools(),
       ...careersTools(),
