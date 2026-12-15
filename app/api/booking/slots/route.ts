@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { computeSlots } from "@/lib/booking/availability";
-import { loadAvailability, loadBlockingBookings, loadBookingTypeBySlug, loadDateOverrides } from "@/lib/booking/data";
+import { loadBlockingBookings, loadBookingTypeBySlug } from "@/lib/booking/data";
+import { loadEffectiveAvailability } from "@/lib/booking/schedule";
 
 // PUBLIC: compute open slots for a booking type over a date range.
 export async function GET(request: NextRequest) {
@@ -17,7 +18,8 @@ export async function GET(request: NextRequest) {
     let toDate = sp.get("to") || new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10);
     if (toDate > maxTo) toDate = maxTo;
 
-    const [rules, overrides] = await Promise.all([loadAvailability(type.id), loadDateOverrides(type.id)]);
+    // Planner's work schedule (when switched on) + their days off / extra hours.
+    const { rules, overrides } = await loadEffectiveAvailability(type);
     const fromIso = new Date(`${fromDate}T00:00:00Z`).toISOString();
     const toIso = new Date(`${toDate}T23:59:59Z`).toISOString();
     // The planner's whole calendar blocks time — not just this one booking page.

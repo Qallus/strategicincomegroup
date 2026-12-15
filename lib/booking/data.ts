@@ -42,6 +42,8 @@ const TYPE_COLUMNS = [
   "min_notice_hours", "max_advance_days", "price_cents", "currency", "questions", "confirmation_message",
   // SIG (202611190120): public planner page, office and who the page is for.
   "host_slug", "office", "audience",
+  // 202612150420: bookings wait for the planner to accept.
+  "requires_approval",
 ] as const;
 
 const EVENT_COLUMNS = [
@@ -107,15 +109,23 @@ export async function saveBookingType(payload: Record<string, unknown>): Promise
   row.slug = await ensureUniqueSlug("booking_types", String(payload.slug || payload.name || "meeting"), id);
   row.updated_at = new Date().toISOString();
 
+  // Before 202612150420 the approval column doesn't exist: save everything else.
+  const withoutApproval = () => { const r = { ...row }; delete r.requires_approval; return r; };
   if (id) {
-    const { error } = await sb.from("booking_types").update(row).eq("id", id);
+    let { error } = await sb.from("booking_types").update(row).eq("id", id);
+    if (error && "requires_approval" in row && isMissingColumnError(error)) {
+      ({ error } = await sb.from("booking_types").update(withoutApproval()).eq("id", id));
+    }
     if (error) throw new Error(error.message);
     const t = await loadBookingTypeBySlug(String(row.slug));
     if (!t) throw new Error("Booking type not found after save.");
     return t;
   }
-  const { data, error } = await sb.from("booking_types").insert(row).select("*").single();
-  if (error) throw new Error(error.message);
+  let { data, error } = await sb.from("booking_types").insert(row).select("*").single();
+  if (error && "requires_approval" in row && isMissingColumnError(error)) {
+    ({ data, error } = await sb.from("booking_types").insert(withoutApproval()).select("*").single());
+  }
+  if (error || !data) throw new Error(error?.message ?? "Could not save the booking page.");
   // Seed a sensible weekday 9–5 availability for brand-new types.
   await seedDefaultAvailability(data.id as string);
   return data as unknown as BookingType;

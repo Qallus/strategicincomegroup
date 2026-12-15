@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Clock, ExternalLink, Eye, EyeOff, GripVertical,
-  ImagePlus, Images, Link2, Linkedin, Loader2, Mail, MapPin, Phone, RotateCcw, Save,
+  CalendarOff, CalendarPlus, ImagePlus, Images, Link2, Linkedin, Loader2, Mail, MapPin, Phone, Plus, RotateCcw, Save,
   Sparkles, Trash2, Upload, UserRound, X,
 } from "lucide-react";
 import { useDashboardActionToken } from "@/components/layout/dashboard-action-token";
@@ -33,6 +33,7 @@ type Draft = {
   why_love_job: string; favorite_quote: string;
   phone: string; email: string; linkedin_url: string;
   work_days: string[]; start_time: string; close_time: string;
+  booking_use_schedule: boolean; booking_check_outlook: boolean;
   is_published: boolean;
   slug: string; team_group: string; booking_href: string; sort_order: string; account_email: string;
 };
@@ -64,6 +65,8 @@ function toDraft(p: EmployeeProfile | null, defaults: { firstName: string; lastN
     work_days: p?.work_days ?? [],
     start_time: p?.start_time?.slice(0, 5) ?? "",
     close_time: p?.close_time?.slice(0, 5) ?? "",
+    booking_use_schedule: p?.booking_use_schedule ?? false,
+    booking_check_outlook: p?.booking_check_outlook ?? true,
     is_published: p?.is_published ?? false,
     slug: p?.slug ?? "",
     team_group: p?.team_group ?? "admin",
@@ -766,6 +769,32 @@ export function EmployeeProfileEditor({ initial, mode, isAdmin, defaults, accoun
               </div>
             </div>
           </SectionCard>
+
+          <SectionCard icon={CalendarDays} title="Booking availability" description="How clients find open times on your booking pages. Switches save right away.">
+            <div className="space-y-3">
+              <BookingSwitch
+                checked={draft.booking_use_schedule}
+                disabled={saving}
+                onChange={(v) => { set("booking_use_schedule", v); void save(["booking_use_schedule"], { booking_use_schedule: v }); }}
+                title="Use my work schedule for bookings"
+                body={draft.work_days.length && draft.start_time && draft.close_time
+                  ? `Clients can book ${scheduleLine}. This replaces the weekly hours on each of your booking pages.`
+                  : "Set your work days, start and close time above first. Until then your booking pages keep their own hours."}
+              />
+              <BookingSwitch
+                checked={draft.booking_check_outlook}
+                disabled={saving}
+                onChange={(v) => { set("booking_check_outlook", v); void save(["booking_check_outlook"], { booking_check_outlook: v }); }}
+                title="Check my Outlook calendar for busy times"
+                body="Anything marked Busy, Tentative or Away in your Microsoft 365 calendar hides those times. Needs your Microsoft 365 account connected in Settings."
+              />
+              {dirtyKeys.some((k) => k === "work_days" || k === "start_time" || k === "close_time") && draft.booking_use_schedule ? (
+                <p className="text-xs font-medium text-gold">Save your schedule changes for them to reach your booking pages.</p>
+              ) : null}
+            </div>
+          </SectionCard>
+
+          <TimeOffCard profileId={row?.profile_id ?? null} isSelf={mode === "self"} token={token} />
         </TabsContent>
 
         <TabsContent value="gallery">
@@ -843,5 +872,151 @@ export function EmployeeProfileEditor({ initial, mode, isAdmin, defaults, accoun
         </div>
       </div>
     </div>
+  );
+}
+
+// ── Booking availability helpers ─────────────────────────────────────────────
+
+function BookingSwitch({ checked, onChange, title, body, disabled }: {
+  checked: boolean; onChange: (v: boolean) => void; title: string; body: string; disabled?: boolean;
+}) {
+  return (
+    <label className="flex items-start gap-3 rounded-xl border p-4">
+      <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={title} className="mt-0.5" />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{body}</span>
+      </span>
+    </label>
+  );
+}
+
+type StaffOverrideRow = { id: string; override_date: string; is_available: boolean; start_time: string | null; end_time: string | null; note: string | null };
+type OverrideKind = "day_off" | "block" | "extra";
+const KIND_OPTS = [
+  { value: "day_off", label: "Day off (no bookings)" },
+  { value: "block", label: "Block some hours" },
+  { value: "extra", label: "Add extra hours" },
+];
+
+function fmtOverrideDate(d: string) {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
+}
+
+/** Personal days off, blocked hours and extra hours. They apply to every booking page this person hosts. */
+function TimeOffCard({ profileId, isSelf, token }: { profileId: string | null; isSelf: boolean; token: string }) {
+  const [rows, setRows] = useState<StaffOverrideRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [kind, setKind] = useState<OverrideKind>("day_off");
+  const [date, setDate] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [note, setNote] = useState("");
+  const qs = isSelf || !profileId ? "" : `?profile_id=${profileId}`;
+
+  useEffect(() => {
+    if (!profileId) { setLoading(false); return; }
+    let live = true;
+    fetch(`/api/booking/staff-overrides${qs}`, { headers: { "x-sig-action-token": token }, cache: "no-store" })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Couldn't load your time off."); return d; })
+      .then((d) => { if (live) setRows(d.overrides ?? []); })
+      .catch((e) => { if (live) setErr(e instanceof Error ? e.message : "Couldn't load your time off."); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [profileId, qs, token]);
+
+  async function call(method: "POST" | "DELETE", body?: Record<string, unknown>, id?: string) {
+    setBusy(true); setErr(null);
+    try {
+      const url = method === "DELETE"
+        ? `/api/booking/staff-overrides?id=${id}${isSelf ? "" : `&profile_id=${profileId}`}`
+        : "/api/booking/staff-overrides";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json", "x-sig-action-token": token },
+        body: body ? JSON.stringify({ ...body, ...(isSelf ? {} : { profile_id: profileId }) }) : undefined,
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "Couldn't save.");
+      setRows(d.overrides ?? []);
+      return true;
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't save.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function add() {
+    const ok = await call("POST", { kind, date, start, end, note });
+    if (ok) { setDate(""); setStart(""); setEnd(""); setNote(""); }
+  }
+
+  const needTimes = kind !== "day_off";
+  const canAdd = Boolean(date) && (!needTimes || (start && end && end > start));
+
+  return (
+    <SectionCard icon={CalendarOff} title="Time off & extra hours" description="One-off changes to when clients can book you. They apply to all of your booking pages.">
+      {!profileId ? (
+        <p className="text-sm text-muted-foreground">This team page isn’t linked to a dashboard login yet, so it has no booking availability to change.</p>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid gap-4 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_0.8fr_0.8fr]">
+            <Field label="What">
+              <FieldSelect value={kind} onChange={(v) => setKind(v as OverrideKind)} options={KIND_OPTS} />
+            </Field>
+            <Field label="Date"><DatePicker value={date} onChange={setDate} placeholder="Pick a day" /></Field>
+            {needTimes ? (
+              <>
+                <Field label="From"><TimePicker value={start} onChange={setStart} placeholder="Start" /></Field>
+                <Field label="To"><TimePicker value={end} onChange={setEnd} placeholder="End" /></Field>
+              </>
+            ) : null}
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Field label="Note (only staff see it)">
+                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. Conference, dentist, Saturday client event" />
+              </Field>
+            </div>
+            <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
+              <Button type="button" onClick={() => void add()} disabled={!canAdd || busy}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : kind === "extra" ? <CalendarPlus className="h-4 w-4" /> : <Plus className="h-4 w-4" />} Add
+              </Button>
+              {needTimes && start && end && end <= start ? <span className="text-xs text-destructive">The end time must be after the start time.</span> : null}
+            </div>
+          </div>
+
+          {err ? <p className="flex items-center gap-2 text-sm text-destructive"><AlertCircle className="h-4 w-4" /> {err}</p> : null}
+
+          {loading ? (
+            <div className="py-6 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></div>
+          ) : rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing coming up. Your regular schedule applies every week.</p>
+          ) : (
+            <ul className="divide-y rounded-xl border">
+              {rows.map((r) => {
+                const label = !r.is_available && !r.start_time ? "Day off" : r.is_available ? "Extra hours" : "Blocked";
+                const tone = r.is_available ? "bg-primary/10 text-primary" : "bg-brand-gold/15 text-gold";
+                return (
+                  <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                    <span className="w-36 shrink-0 font-medium">{fmtOverrideDate(r.override_date)}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", tone)}>{label}</span>
+                    {r.start_time && r.end_time ? <span className="tabular-nums">{formatTime(r.start_time)} – {formatTime(r.end_time)}</span> : null}
+                    {r.note ? <span className="min-w-0 truncate text-muted-foreground">{r.note}</span> : null}
+                    <Button type="button" variant="ghost" size="sm" className="ml-auto text-muted-foreground hover:text-destructive" disabled={busy}
+                      onClick={() => void call("DELETE", undefined, r.id)} aria-label={`Remove ${label.toLowerCase()} on ${fmtOverrideDate(r.override_date)}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">Times are Arizona time (your booking pages’ timezone). Existing appointments aren’t moved; cancel or reschedule those under Bookings.</p>
+        </div>
+      )}
+    </SectionCard>
   );
 }

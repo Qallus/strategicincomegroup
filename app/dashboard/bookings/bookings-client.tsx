@@ -369,7 +369,11 @@ function TypeEditor({ draft, onChange, onSave, onClose, staffOpts, isAdmin }: {
         <div className="flex flex-wrap gap-4 sm:col-span-2">
           <Toggle checked={draft.is_active ?? true} onChange={(v) => set("is_active", v)} label="Active" />
           <Toggle checked={draft.is_public ?? true} onChange={(v) => set("is_public", v)} label="Public booking page" />
+          <Toggle checked={draft.requires_approval ?? false} onChange={(v) => set("requires_approval", v)} label="Requires approval" />
         </div>
+        {draft.requires_approval ? (
+          <p className="text-xs text-muted-foreground sm:col-span-2">New bookings arrive as requests. The time is held (tentative in Outlook) until the planner accepts, declines or proposes another time under My appointments → Requests.</p>
+        ) : null}
         <div className="sm:col-span-2"><QuestionsEditor value={(draft.questions as IntakeQuestion[]) ?? []} onChange={(q) => set("questions", q)} /></div>
       </div>
       <div className="mt-5 flex justify-end gap-2">
@@ -386,10 +390,12 @@ function AvailabilityModal({ type, token, onClose }: { type: BookingType; token:
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
+  const [fromSchedule, setFromSchedule] = React.useState(false);
 
   React.useEffect(() => {
     fetch(`/api/booking/availability?booking_type_id=${type.id}`, { headers: { "x-sig-action-token": token } })
       .then((r) => r.json())
+      .then((d) => { setFromSchedule(d.source === "work_schedule"); return d; })
       .then((d) => setRules((d.rules ?? []).map((r: AvailabilityRule) => ({ day_of_week: r.day_of_week, start_time: r.start_time.slice(0, 5), end_time: r.end_time.slice(0, 5), is_active: r.is_active }))))
       .catch(() => setErr("Failed to load availability."))
       .finally(() => setLoading(false));
@@ -413,6 +419,11 @@ function AvailabilityModal({ type, token, onClose }: { type: BookingType; token:
   return (
     <Modal title={`Availability — ${type.name}`} onClose={onClose} wide>
       <p className="mb-3 text-xs text-muted-foreground">Weekly hours in <span className="font-medium text-foreground">{type.timezone}</span>. Slots are generated from these windows minus existing bookings and buffers.</p>
+      {fromSchedule ? (
+        <div className="mb-3 rounded-lg border border-brand-gold/40 bg-brand-gold/10 px-3 py-2 text-xs">
+          <span className="font-medium">This planner books from their Work schedule.</span> Clients see the days and hours set in My Profile → Schedule, plus their time off and extra hours. These page hours apply only if they switch that off.
+        </div>
+      ) : null}
       {err && <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</div>}
       {loading ? <div className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></div> : (
         <div className="space-y-1.5">

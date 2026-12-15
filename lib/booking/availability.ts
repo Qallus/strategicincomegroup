@@ -142,7 +142,8 @@ export function computeSlots(input: ComputeSlotsInput): Slot[] {
   }
 
   slots.sort((a, b) => a.start.localeCompare(b.start));
-  return slots;
+  // Overlapping windows (e.g. extra hours that run into regular hours) offer a time once.
+  return slots.filter((s, i) => i === 0 || s.start !== slots[i - 1].start);
 }
 
 // Group flat slots by their local date (in tz) for rendering.

@@ -73,6 +73,8 @@ export type BookingType = {
   /** Public planner (team page slug) this page belongs to. */
   host_slug?: string | null;
   office?: string | null;
+  /** New bookings arrive as "pending" until the planner accepts (202612150420). */
+  requires_approval?: boolean;
   audience?: BookingAudience;
   created_at?: string;
   updated_at?: string;

@@ -8,11 +8,12 @@
 // written with a follow-up update, so a new column needs no code change here.
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
-  createBooking, loadAvailability, loadBookingsForType, loadDateOverrides, replaceAvailability, saveBookingType, updateBooking,
+  createBooking, loadAvailability, loadDateOverrides, replaceAvailability, saveBookingType, updateBooking,
 } from "@/lib/booking/data";
-import { computeSlots, groupSlotsByDate } from "@/lib/booking/availability";
+import { groupSlotsByDate } from "@/lib/booking/availability";
 import type { Booking, BookingType } from "@/lib/booking/types";
-import { cancelBooking, manageUrl, rescheduleBooking, resolveHostStaffId, rotateManageToken } from "@/lib/booking/manage";
+import { cancelBooking, manageUrl, openSlots, rescheduleBooking, resolveHostStaffId, rotateManageToken } from "@/lib/booking/manage";
+import { loadEffectiveAvailability } from "@/lib/booking/schedule";
 import { notifyBookingChanged } from "@/lib/booking/notify";
 import type { Preview } from "./actions";
 import { peekRecord, trashRecord } from "./trash";
@@ -167,8 +168,14 @@ export function bookingTools(): McpTool[] {
       inputSchema: obj({ booking_type: str("Booking type id or slug") }, ["booking_type"]),
       run: async (a) => {
         const t = await findType(need(a, "booking_type"));
-        const [rules, overrides] = await Promise.all([loadAvailability(t.id), loadDateOverrides(t.id)]);
-        return { result: { ...t, booking_url: `/book/${t.slug}`, availability: rules, date_overrides: overrides } };
+        const [rules, overrides, effective] = await Promise.all([loadAvailability(t.id), loadDateOverrides(t.id), loadEffectiveAvailability(t)]);
+        return {
+          result: {
+            ...t, booking_url: `/book/${t.slug}`, availability: rules, date_overrides: overrides,
+            // What clients actually see: the planner's work schedule (when switched on) and their personal overrides.
+            effective_hours_source: effective.source, effective_availability: effective.rules, effective_overrides: effective.overrides,
+          },
+        };
       },
     },
     {
@@ -314,11 +321,8 @@ export function bookingTools(): McpTool[] {
         const t = await findType(need(a, "booking_type"));
         const from = opt(a.from_date) ?? new Date().toISOString().slice(0, 10);
         const to = opt(a.to_date) ?? new Date(Date.parse(`${from}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
-        const [rules, overrides, bookings] = await Promise.all([
-          loadAvailability(t.id), loadDateOverrides(t.id),
-          loadBookingsForType(t.id, new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString(), new Date(Date.parse(`${to}T23:59:59Z`) + 86_400_000).toISOString()),
-        ]);
-        const slots = computeSlots({ type: t, rules, overrides, bookings, fromDate: from, toDate: to });
+        // Same answer the public booking page gives: work schedule, overrides, all the planner's bookings and Outlook.
+        const slots = await openSlots(t, from, to);
         return { result: { booking_type: t.name, timezone: t.timezone, days: groupSlotsByDate(slots, t.timezone || "America/Phoenix") } };
       },
     },

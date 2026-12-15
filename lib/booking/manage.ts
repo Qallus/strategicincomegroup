@@ -13,8 +13,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { computeSlots, utcToZonedDate } from "./availability";
 import {
-  hasCalendarClash, isMissingColumnError, loadAvailability, loadBlockingBookings, loadDateOverrides, updateBooking,
+  hasCalendarClash, isMissingColumnError, loadBlockingBookings, updateBooking,
 } from "./data";
+import { loadEffectiveAvailability } from "./schedule";
 import type { Booking, BookingType } from "./types";
 
 const MINUTE = 60_000;
@@ -148,8 +149,8 @@ export async function openSlots(type: BookingType, fromDate?: string, toDate?: s
   const to = toDate && toDate <= maxTo ? toDate : maxTo;
   // A day either side, so meetings near midnight UTC still block their time.
   const day = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString();
-  const [rules, overrides, bookings] = await Promise.all([
-    loadAvailability(type.id), loadDateOverrides(type.id), loadBlockingBookings(type, day(from, -1), day(to, 2), excludeBookingId),
+  const [{ rules, overrides }, bookings] = await Promise.all([
+    loadEffectiveAvailability(type), loadBlockingBookings(type, day(from, -1), day(to, 2), excludeBookingId),
   ]);
   return computeSlots({ type, rules, overrides, bookings, fromDate: from, toDate: to });
 }
@@ -161,9 +162,8 @@ export async function slotsForReschedule(booking: Booking, type: BookingType, fr
   const maxTo = new Date(Date.now() + (type.max_advance_days || 60) * 86400000).toISOString().slice(0, 10);
   let to = toDate || maxTo;
   if (to > maxTo) to = maxTo;
-  const [rules, overrides, bookings] = await Promise.all([
-    loadAvailability(type.id),
-    loadDateOverrides(type.id),
+  const [{ rules, overrides }, bookings] = await Promise.all([
+    loadEffectiveAvailability(type),
     loadBlockingBookings(type, new Date(`${from}T00:00:00Z`).toISOString(), new Date(`${to}T23:59:59Z`).toISOString(), booking.id),
   ]);
   // Staff may book inside the min-notice window; clients may not.

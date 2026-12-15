@@ -3,7 +3,8 @@ import { conversionChannel, sanitizeAttribution } from "@/lib/analytics/attribut
 import { createBooking, loadBookingTypeBySlug } from "@/lib/booking/data";
 import { BOOKING_SMS_CONSENT_TEXT } from "@/lib/booking/consent";
 import { notifyBookingCreated } from "@/lib/booking/notify";
-import { managePath, manageUrl, newToken, resolveHostStaffId } from "@/lib/booking/manage";
+import { managePath, manageUrl, newToken, openSlots, resolveHostStaffId } from "@/lib/booking/manage";
+import { utcToZonedDate } from "@/lib/booking/availability";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -23,6 +24,14 @@ export async function POST(request: NextRequest) {
     if (Number.isNaN(start.getTime())) throw new Error("Invalid start time.");
     if (start.getTime() < Date.now()) throw new Error("That time is in the past.");
     const end = new Date(start.getTime() + type.duration_minutes * 60000);
+
+    // The time must be one this page actually offers right now (work schedule, overrides,
+    // notice, other bookings and Outlook), not just any time that doesn't clash.
+    const day = utcToZonedDate(start, type.timezone || "America/Phoenix");
+    const offered = await openSlots(type, day, day);
+    if (!offered.some((s) => new Date(s.start).getTime() === start.getTime())) {
+      throw new Error("That time was just taken. Please pick another slot.");
+    }
 
     const email = body?.invitee_email ? String(body.invitee_email).trim() : null;
     const phone = body?.invitee_phone ? String(body.invitee_phone).trim() : null;
@@ -63,6 +72,8 @@ export async function POST(request: NextRequest) {
       location_details: type.location_details,
       answers: body?.answers && typeof body.answers === "object" ? body.answers : {},
       source: conversionChannel(attribution),
+      // Pages that need approval hold the time as a request until the planner accepts.
+      status: type.requires_approval ? "pending" : "confirmed",
       attribution,
       notify: {
         email: notify.email,
@@ -90,6 +101,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       id: booking.id,
+      // "pending" when the page needs the planner's approval first.
+      status: booking.status,
       reference: booking.reference,
       confirmation_message: type.confirmation_message,
       start_at: booking.start_at,

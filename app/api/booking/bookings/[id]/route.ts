@@ -2,7 +2,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { assertCanManageBooking, requireBookingManager } from "@/lib/booking/access";
 import { deleteBooking, updateBooking } from "@/lib/booking/data";
 import { SlotTakenError, cancelBooking, manageUrl, rescheduleBooking, rotateManageToken, slotsForReschedule } from "@/lib/booking/manage";
-import { notifyBookingChanged } from "@/lib/booking/notify";
+import { notifyBookingAccepted, notifyBookingChanged } from "@/lib/booking/notify";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Booking, BookingType } from "@/lib/booking/types";
 
@@ -42,9 +42,47 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     await assertCanManageBooking(m, id);
     const action = String(body?.action || "");
 
+    // ── Requests (pages that need approval) ──
+    if (action === "accept") {
+      const { booking, type } = await loadPair(id);
+      if (booking.status !== "pending") throw new Error("This appointment isn't waiting for approval.");
+      if (new Date(booking.start_at).getTime() < Date.now()) throw new Error("That time has already passed. Propose another time instead.");
+      // Claim it, so two people accepting at once confirm (and email) once.
+      const { data: claimed, error: claimErr } = await createSupabaseAdminClient()
+        .from("bookings").update({ status: "confirmed" }).eq("id", id).eq("status", "pending").select("id");
+      if (claimErr) throw new Error(claimErr.message);
+      if (!claimed?.length) throw new Error("This appointment isn't waiting for approval.");
+      await updateBooking(id, { status: "confirmed" }); // updates the Outlook event (tentative → busy)
+      const accepted: Booking = { ...booking, status: "confirmed" };
+      const willReachClient = (accepted.notify_email && accepted.invitee_email) || (accepted.notify_sms && accepted.invitee_phone);
+      const token = willReachClient ? await rotateManageToken(id) : null;
+      after(async () => {
+        try { await notifyBookingAccepted({ booking: accepted, type, manageUrl: token ? manageUrl(token) : null }); }
+        catch (e) { console.error("[booking] accept notify failed", accepted.reference, e instanceof Error ? e.message : e); }
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "decline") {
+      const { booking, type } = await loadPair(id);
+      if (booking.status !== "pending") throw new Error("This appointment isn't waiting for approval.");
+      const declined = await cancelBooking({ booking, type, reason: body?.reason ? String(body.reason).slice(0, 500) : "Declined by planner", by: "staff" });
+      after(async () => {
+        try { await notifyBookingChanged({ kind: "declined", booking: declined, type, by: "staff", reason: declined.cancel_reason }); }
+        catch (e) { console.error("[booking] decline notify failed", declined.reference, e instanceof Error ? e.message : e); }
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     if (action === "reschedule") {
       const { booking, type } = await loadPair(id);
-      const { booking: moved, previous } = await rescheduleBooking({ booking, type, startIso: String(body?.start_at || ""), by: "staff" });
+      const { booking: rescheduled, previous } = await rescheduleBooking({ booking, type, startIso: String(body?.start_at || ""), by: "staff" });
+      // Proposing a new time for a request also accepts it at that time.
+      let moved = rescheduled;
+      if (rescheduled.status === "pending") {
+        await updateBooking(id, { status: "confirmed" });
+        moved = { ...rescheduled, status: "confirmed" };
+      }
       const notifyClient = body?.notify_client !== false;
       // Only rotate the client's link when we're going to deliver the new one.
       const willReachClient = notifyClient && ((moved.notify_email && moved.invitee_email) || (moved.notify_sms && moved.invitee_phone));

@@ -107,7 +107,7 @@ export async function bookMeeting(me: ClientIdentity, b: Record<string, unknown>
   const booking = await createBooking({
     booking_type_id: type.id, host_slug: type.host_slug ?? null, host_staff_id: await resolveHostStaffId(type).catch(() => type.host_staff_id ?? null), contact_id: me.contactId,
     invitee_name: c.name, invitee_email: c.email, invitee_phone: phone, start_at: start.toISOString(), end_at: new Date(start.getTime() + type.duration_minutes * 60_000).toISOString(),
-    timezone: type.timezone, location_type: type.location_type, location_details: type.location_details, answers, source: "client_portal",
+    timezone: type.timezone, location_type: type.location_type, location_details: type.location_details, answers, source: "client_portal", status: type.requires_approval ? "pending" : "confirmed",
     notify: { ...notify, sms_consent_text: notify.sms ? BOOKING_SMS_CONSENT_TEXT : null, consent_ip: consent.ip, consent_user_agent: consent.userAgent },
   }).catch((e) => { throw /just taken/i.test(String(e?.message)) ? new SlotTakenError() : e; });
   await log(me, "meeting_booked", booking, consent.ip);

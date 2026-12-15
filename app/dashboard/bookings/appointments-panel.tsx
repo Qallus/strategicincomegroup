@@ -1,12 +1,13 @@
 "use client";
 
 // "My appointments": the planner's working view of their bookings (admins see everyone,
-// with a planner filter). Quick actions: reschedule, cancel, completed, no-show, reassign.
+// with a planner filter). Quick actions: reschedule, cancel, completed, no-show, reassign —
+// and for pages that need approval: accept, propose another time, decline.
 
 import * as React from "react";
 import {
   AlertTriangle, CalendarClock, CalendarX2, CheckCircle2, ChevronDown, Link2, Loader2, Mail, MessageSquareText,
-  Phone, UserRoundCheck, UserX,
+  Phone, ThumbsDown, ThumbsUp, UserRoundCheck, UserX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +21,7 @@ import type { Booking, BookingType, Slot } from "@/lib/booking/types";
 import type { PlannerLink, StaffOption } from "@/lib/booking/data";
 import { cn } from "@/lib/utils";
 
-type View = "today" | "upcoming" | "past" | "cancelled";
+type View = "requests" | "today" | "upcoming" | "past" | "cancelled";
 const AZ = "America/Phoenix";
 
 const statusClass: Record<string, string> = {
@@ -30,7 +31,7 @@ const statusClass: Record<string, string> = {
   no_show: "bg-destructive/10 text-destructive",
   canceled: "bg-muted text-muted-foreground line-through",
 };
-const statusLabel: Record<string, string> = { confirmed: "Confirmed", pending: "Pending", completed: "Completed", no_show: "No-show", canceled: "Cancelled" };
+const statusLabel: Record<string, string> = { confirmed: "Confirmed", pending: "Needs approval", completed: "Completed", no_show: "No-show", canceled: "Cancelled" };
 
 export function AppointmentsPanel({
   bookings, types, staffOptions, isAdmin, meId, token, onChanged, plannerLinks: initialLinks,
@@ -38,12 +39,15 @@ export function AppointmentsPanel({
   bookings: Booking[]; types: BookingType[]; staffOptions: StaffOption[]; isAdmin: boolean; meId: string | null;
   token: string; onChanged: () => Promise<void> | void; plannerLinks: PlannerLink[];
 }) {
-  const [view, setView] = React.useState<View>("today");
+  // Open on Requests when someone is waiting for an answer.
+  const [view, setView] = React.useState<View>(() =>
+    bookings.some((b) => b.status === "pending" && b.end_at >= new Date().toISOString()) ? "requests" : "today");
   const [planner, setPlanner] = React.useState<string>(isAdmin ? "" : "__mine");
   const [error, setError] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [rescheduleFor, setRescheduleFor] = React.useState<Booking | null>(null);
   const [cancelFor, setCancelFor] = React.useState<Booking | null>(null);
+  const [declineFor, setDeclineFor] = React.useState<Booking | null>(null);
   const [links, setLinks] = React.useState<PlannerLink[]>(initialLinks);
 
   const typeById = React.useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
@@ -66,6 +70,7 @@ export function AppointmentsPanel({
   });
   const isToday = (b: Booking) => utcToZonedDate(new Date(b.start_at), b.timezone || AZ) === today;
   const groups: Record<View, Booking[]> = {
+    requests: scoped.filter((b) => b.status === "pending" && b.end_at >= nowIso),
     today: scoped.filter((b) => b.status !== "canceled" && isToday(b)),
     upcoming: scoped.filter((b) => b.status !== "canceled" && b.end_at >= nowIso && !isToday(b)),
     past: scoped.filter((b) => b.status !== "canceled" && b.end_at < nowIso && !isToday(b)).reverse(),
@@ -108,7 +113,7 @@ export function AppointmentsPanel({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Appointments" className="flex max-w-full items-center overflow-x-auto rounded-lg border border-border bg-card p-0.5 text-xs [scrollbar-width:none]">
-          {([["today", "Today"], ["upcoming", "Upcoming"], ["past", "Past"], ["cancelled", "Cancelled"]] as [View, string][]).map(([k, l]) => (
+          {([["requests", "Requests"], ["today", "Today"], ["upcoming", "Upcoming"], ["past", "Past"], ["cancelled", "Cancelled"]] as [View, string][]).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 font-medium", view === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}>
               {l}<span className="tabular-nums opacity-60">{groups[k].length}</span>
             </button>
@@ -125,7 +130,7 @@ export function AppointmentsPanel({
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-14 text-center">
           <CalendarClock className="h-6 w-6 text-gold" aria-hidden />
           <p className="mt-3 text-sm font-medium">
-            {view === "today" ? "Nothing on the calendar today" : view === "upcoming" ? "No upcoming appointments" : view === "past" ? "No past appointments yet" : "No cancellations"}
+            {view === "requests" ? "No requests waiting" : view === "today" ? "Nothing on the calendar today" : view === "upcoming" ? "No upcoming appointments" : view === "past" ? "No past appointments yet" : "No cancellations"}
           </p>
           {!isAdmin && view !== "cancelled" ? <p className="mt-1 max-w-sm text-xs text-muted-foreground">Bookings on your planner pages appear here. If you expected some, ask a SIG Admin to link your team page to your login.</p> : null}
         </div>
@@ -144,6 +149,8 @@ export function AppointmentsPanel({
               host={hostOf(b)}
               onReschedule={() => setRescheduleFor(b)}
               onCancel={() => setCancelFor(b)}
+              onAccept={() => void patch(b, { action: "accept" })}
+              onDecline={() => setDeclineFor(b)}
               onStatus={(status) => void patch(b, { status })}
               onReassign={(id) => void patch(b, { action: "reassign", host_staff_id: id || null })}
             />
@@ -160,6 +167,17 @@ export function AppointmentsPanel({
             const ok = await patch(rescheduleFor, { action: "reschedule", start_at: slot.start, notify_client: notify });
             if (ok) setRescheduleFor(null);
             return ok;
+          }}
+        />
+      ) : null}
+      {declineFor ? (
+        <CancelDialog
+          booking={declineFor}
+          decline
+          onClose={() => setDeclineFor(null)}
+          onConfirm={async (reason) => {
+            const ok = await patch(declineFor, { action: "decline", reason });
+            if (ok) setDeclineFor(null);
           }}
         />
       ) : null}
@@ -181,15 +199,17 @@ function dayLabel(iso: string, tz: string) {
   return new Date(iso).toLocaleDateString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" });
 }
 
-function AppointmentRow({ b, type, planner, showPlanner, busy, isAdmin, staffOpts, host, onReschedule, onCancel, onStatus, onReassign }: {
+function AppointmentRow({ b, type, planner, showPlanner, busy, isAdmin, staffOpts, host, onReschedule, onCancel, onAccept, onDecline, onStatus, onReassign }: {
   b: Booking; type?: BookingType; planner: string; showPlanner: boolean; busy: boolean; isAdmin: boolean; staffOpts: FieldSelectOption[];
-  host: string | null; onReschedule: () => void; onCancel: () => void; onStatus: (s: string) => void; onReassign: (id: string) => void;
+  host: string | null; onReschedule: () => void; onCancel: () => void; onAccept: () => void; onDecline: () => void;
+  onStatus: (s: string) => void; onReassign: (id: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const tz = b.timezone || AZ;
   const nowIso = new Date().toISOString();
   const active = b.status === "confirmed" || b.status === "pending";
   const started = b.start_at <= nowIso;
+  const request = b.status === "pending" && !started;
   const answers = Object.entries(b.answers ?? {}).filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
   const questions = new Map((type?.questions ?? []).map((q) => [q.key, q.label]));
   return (
@@ -224,14 +244,21 @@ function AppointmentRow({ b, type, planner, showPlanner, busy, isAdmin, staffOpt
         </div>
         <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
           {busy ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Saving" /> : null}
-          {active && !started ? <Button size="sm" variant="outline" onClick={onReschedule} disabled={busy}><CalendarClock className="h-3.5 w-3.5" /> Reschedule</Button> : null}
+          {request ? (
+            <>
+              <Button size="sm" onClick={onAccept} disabled={busy}><ThumbsUp className="h-3.5 w-3.5" /> Accept</Button>
+              <Button size="sm" variant="outline" onClick={onReschedule} disabled={busy}><CalendarClock className="h-3.5 w-3.5" /> Propose time</Button>
+              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onDecline} disabled={busy}><ThumbsDown className="h-3.5 w-3.5" /> Decline</Button>
+            </>
+          ) : null}
+          {active && !started && !request ? <Button size="sm" variant="outline" onClick={onReschedule} disabled={busy}><CalendarClock className="h-3.5 w-3.5" /> Reschedule</Button> : null}
           {active && started ? (
             <>
               <Button size="sm" variant="outline" onClick={() => onStatus("completed")} disabled={busy}><CheckCircle2 className="h-3.5 w-3.5" /> Completed</Button>
               <Button size="sm" variant="outline" onClick={() => onStatus("no_show")} disabled={busy}><UserX className="h-3.5 w-3.5" /> No-show</Button>
             </>
           ) : null}
-          {active ? <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onCancel} disabled={busy}><CalendarX2 className="h-3.5 w-3.5" /> Cancel</Button> : null}
+          {active && !request ? <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onCancel} disabled={busy}><CalendarX2 className="h-3.5 w-3.5" /> Cancel</Button> : null}
           <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={open ? "Hide details" : "Show details"}>
             <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
           </Button>
@@ -295,8 +322,8 @@ function RescheduleDialog({ booking: b, token, onClose, onConfirm }: {
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Reschedule {b.invitee_name}</DialogTitle>
-          <DialogDescription>Currently {dayLabel(b.start_at, tz)} at {fmtTime(b.start_at, tz)}. Open times on this planner’s calendar (min-notice doesn’t apply to staff).</DialogDescription>
+          <DialogTitle>{b.status === "pending" ? `Propose another time for ${b.invitee_name}` : `Reschedule ${b.invitee_name}`}</DialogTitle>
+          <DialogDescription>{b.status === "pending" ? "Moving a request also accepts it at the new time. " : ""}Currently {dayLabel(b.start_at, tz)} at {fmtTime(b.start_at, tz)}. Open times on this planner’s calendar (min-notice doesn’t apply to staff).</DialogDescription>
         </DialogHeader>
         <BookingCalendar idPrefix={`rs-${b.id}`} slots={slots} loading={loading} error={loadError} onRetry={() => void load()} timezone={tz} maxAdvanceDays={120} selected={picked} onSelect={setPicked} />
         <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
@@ -317,7 +344,9 @@ function RescheduleDialog({ booking: b, token, onClose, onConfirm }: {
   );
 }
 
-function CancelDialog({ booking: b, onClose, onConfirm }: { booking: Booking; onClose: () => void; onConfirm: (reason: string | null, notify: boolean) => Promise<void> }) {
+function CancelDialog({ booking: b, decline = false, onClose, onConfirm }: {
+  booking: Booking; decline?: boolean; onClose: () => void; onConfirm: (reason: string | null, notify: boolean) => Promise<void>;
+}) {
   const tz = b.timezone || AZ;
   const [reason, setReason] = React.useState("");
   const [notify, setNotify] = React.useState(true);
@@ -326,21 +355,26 @@ function CancelDialog({ booking: b, onClose, onConfirm }: { booking: Booking; on
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Cancel {b.invitee_name}’s appointment?</DialogTitle>
-          <DialogDescription>{b.booking_type?.name ?? "Appointment"} · {dayLabel(b.start_at, tz)} at {fmtTime(b.start_at, tz)}. The time opens up again.</DialogDescription>
+          <DialogTitle>{decline ? `Decline ${b.invitee_name}’s request?` : `Cancel ${b.invitee_name}’s appointment?`}</DialogTitle>
+          <DialogDescription>
+            {b.booking_type?.name ?? "Appointment"} · {dayLabel(b.start_at, tz)} at {fmtTime(b.start_at, tz)}. The time opens up again.
+            {decline ? " The client is asked to pick another time (if they opted into email or text)." : ""}
+          </DialogDescription>
         </DialogHeader>
         <div>
           <label htmlFor={`cx-${b.id}`} className="text-sm font-medium">Reason <span className="font-normal text-muted-foreground">(shared with the client)</span></label>
           <Textarea id={`cx-${b.id}`} rows={3} className="mt-1.5" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         </div>
-        <label className="flex items-center gap-3 text-sm">
-          <Switch checked={notify} onCheckedChange={setNotify} aria-label="Notify the client" />
-          Notify the client (by the channels they opted into)
-        </label>
+        {decline ? null : (
+          <label className="flex items-center gap-3 text-sm">
+            <Switch checked={notify} onCheckedChange={setNotify} aria-label="Notify the client" />
+            Notify the client (by the channels they opted into)
+          </label>
+        )}
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>Keep it</Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{decline ? "Back" : "Keep it"}</Button>
           <Button variant="destructive" disabled={busy} onClick={async () => { setBusy(true); await onConfirm(reason.trim() || null, notify); setBusy(false); }}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarX2 className="h-4 w-4" />} Cancel appointment
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : decline ? <ThumbsDown className="h-4 w-4" /> : <CalendarX2 className="h-4 w-4" />} {decline ? "Decline request" : "Cancel appointment"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -49,6 +49,10 @@ export type EmployeeProfile = {
   work_days: string[];
   start_time: string | null;
   close_time: string | null;
+  /** Booking pages use the work schedule above instead of their own hours (202612150420). */
+  booking_use_schedule?: boolean;
+  /** Busy time in their Outlook calendar blocks booking slots (202612150420). */
+  booking_check_outlook?: boolean;
   team_group: (typeof TEAM_GROUPS)[number];
   booking_href: string | null;
   is_published: boolean;
@@ -65,6 +69,7 @@ export const SELF_FIELDS = [
   "experience", "inspires", "hobbies", "best_purchase", "favorite_destination", "why_love_job", "favorite_quote",
   "phone", "email", "linkedin_url",
   "work_days", "start_time", "close_time",
+  "booking_use_schedule", "booking_check_outlook",
   "is_published",
 ] as const;
 /** Extra fields only admins may change. */
@@ -188,6 +193,9 @@ export function sanitizePatch(input: Record<string, unknown>, opts: { admin: boo
     const s = clean(input[k]);
     if (s && !TIME_RE.test(s)) throw new Error(`${k} must be 24-hour HH:MM, e.g. 08:30 or 17:00.`);
     out[k] = s ? s.slice(0, 5) : null;
+  }
+  for (const k of ["booking_use_schedule", "booking_check_outlook"] as const) {
+    if (has(k)) out[k] = input[k] === true || input[k] === "true";
   }
   if (has("is_published")) out.is_published = input.is_published === true || input.is_published === "true";
 

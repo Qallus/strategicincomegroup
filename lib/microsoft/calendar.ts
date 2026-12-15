@@ -61,13 +61,15 @@ function eventBody(b: Booking, type: BookingType | null) {
 
 function eventPayload(b: Booking, type: BookingType | null) {
   const utc = (iso: string) => ({ dateTime: new Date(iso).toISOString().replace("Z", ""), timeZone: "UTC" });
+  // A request waiting for approval shows as tentative, so the planner sees it but it reads as not final.
+  const requested = b.status === "pending";
   return {
-    subject: `${type?.name ?? "Appointment"}: ${b.invitee_name}`,
+    subject: `${requested ? "Requested: " : ""}${type?.name ?? "Appointment"}: ${b.invitee_name}`,
     body: { contentType: "HTML", content: eventBody(b, type) },
     start: utc(b.start_at),
     end: utc(b.end_at),
     location: { displayName: locationText(b, type?.office) },
-    showAs: "busy",
+    showAs: requested ? "tentative" : "busy",
     isReminderOn: true,
     reminderMinutesBeforeStart: 15,
     categories: ["SIG Dashboard"],
@@ -212,6 +214,9 @@ export async function outlookBusy(
   try {
     const host = await resolveHostStaffId({ host_staff_id: type.host_staff_id ?? null, host_slug: type.host_slug ?? null });
     if (!host || !(await isConnected(host))) return [];
+    // The planner can switch Outlook checking off on My Profile → Schedule.
+    const { staffBookingSettings } = await import("@/lib/booking/schedule");
+    if (!(await staffBookingSettings(host)).checkOutlook) return [];
     const blocks = await busyBlocks(host, fromIso, toIso);
     return blocks.map((x) => ({ start_at: new Date(x.start).toISOString(), end_at: new Date(x.end).toISOString(), status: "confirmed" as const }));
   } catch (e) {

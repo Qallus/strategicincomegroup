@@ -51,6 +51,8 @@ export type MeetingOption = {
 };
 type Result = {
   reference: string; message: string | null; start: string; end: string;
+  /** True when the page needs the planner's approval: the time is held, not yet confirmed. */
+  requested?: boolean;
   notify: { email: boolean; sms: boolean }; manageUrl: string | null;
 };
 type StepNum = 1 | 2 | 3 | 4;
@@ -245,6 +247,7 @@ export function BookingFlow(props: {
       }
       setResult({
         reference: json.reference, message: json.confirmation_message, start: json.start_at, end: json.end_at,
+        requested: json.status === "pending",
         notify: json.notify ?? { email: notifyEmail, sms: notifySms }, manageUrl: json.manage_url ?? null,
       });
       go(4);
@@ -1017,7 +1020,12 @@ function Success(p: {
     end: p.result.end,
     url: absoluteManage,
   };
-  const expect = [
+  const requested = Boolean(p.result.requested);
+  const expect = requested ? [
+    { title: `${hostShort.split(" ")[0]} reviews your request`, body: "We’re holding this time for you while your planner confirms it." },
+    { title: "You get a confirmation", body: p.result.notify.email ? `We’ll email ${p.email} as soon as it’s accepted, with a calendar invite.` : p.result.notify.sms ? `We’ll text ${p.phone} as soon as it’s accepted.` : "Check back on your manage page, or we’ll call you to confirm." },
+    { title: "We meet", body: "If that time doesn’t work for your planner, we’ll help you pick another." },
+  ] : [
     { title: p.result.notify.email ? "Check your inbox" : "Save the date", body: p.result.notify.email ? `Your confirmation and calendar invite are on the way to ${p.email}.` : "Add it to your calendar above so it’s easy to find." },
     { title: `${hostShort.split(" ")[0]} prepares`, body: "Your planner reviews your notes so the time is spent on what matters to you." },
     {
@@ -1036,7 +1044,7 @@ function Success(p: {
             </svg>
           </span>
         </div>
-        <h2 ref={p.headingRef} tabIndex={-1} className="mt-6 font-serif text-3xl outline-none sm:text-4xl">You’re booked{first ? `, ${first}` : ""}!</h2>
+        <h2 ref={p.headingRef} tabIndex={-1} className="mt-6 font-serif text-3xl outline-none sm:text-4xl">{requested ? <>Request sent{first ? `, ${first}` : ""}</> : <>You’re booked{first ? `, ${first}` : ""}!</>}</h2>
         <p className="mt-2 text-muted-foreground">
           {p.opt.name} with {hostShort} · {fmtDay(p.result.start, p.tz)} · {fmtTime(p.result.start, p.tz)} – {fmtTime(p.result.end, p.tz)}{" "}
           <span className="whitespace-nowrap">({tzName(p.tz)})</span>
@@ -1061,7 +1069,11 @@ function Success(p: {
             <LIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>{locationLine(p.opt)}{p.opt.locationType === "in_person" && p.opt.locationDetails ? ` — ${p.opt.locationDetails}` : ""}</span>
           </p>
-          <AddToCalendar event={calEvent} icsHref={token ? `/api/booking/manage/${token}?view=ics` : null} />
+          {requested ? (
+            <p className="rounded-xl border border-brand-gold/40 bg-brand-gold/10 px-3 py-2 text-sm">Waiting for {hostShort.split(" ")[0]} to confirm. You can add it to your calendar once it’s accepted.</p>
+          ) : (
+            <AddToCalendar event={calEvent} icsHref={token ? `/api/booking/manage/${token}?view=ics` : null} />
+          )}
           <ul className="space-y-1.5 text-sm">
             <li className="flex items-center gap-2">
               <Mail className={cn("h-4 w-4", p.result.notify.email ? "text-primary" : "text-muted-foreground")} aria-hidden />
@@ -1072,7 +1084,7 @@ function Success(p: {
               {p.result.notify.sms ? <>Text reminders to <span className="font-medium">{p.phone}</span></> : <span className="text-muted-foreground">No text reminders</span>}
             </li>
           </ul>
-          <p className="text-xs text-muted-foreground">Confirmation <span className="font-mono font-semibold text-foreground">{p.result.reference}</span></p>
+          <p className="text-xs text-muted-foreground">{requested ? "Request" : "Confirmation"} <span className="font-mono font-semibold text-foreground">{p.result.reference}</span></p>
         </div>
 
         <div>

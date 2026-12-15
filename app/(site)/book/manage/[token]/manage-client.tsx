@@ -171,6 +171,7 @@ export function ManageClient(props: {
   const past = !cancelled && state.ok === false && state.reason === "past";
   const tooLate = !cancelled && state.ok === false && state.reason === "too_late";
   const closed = !cancelled && state.ok === false && state.reason === "closed";
+  const requested = b.status === "pending";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
@@ -188,6 +189,11 @@ export function ManageClient(props: {
           <Banner tone="muted" icon={XCircle}>
             This appointment was cancelled{b.cancelled_by === "staff" ? " by our office" : ""}.{b.cancel_reason ? ` Reason: ${b.cancel_reason}` : ""}{" "}
             <Link href={`/book/${type.slug}`} className="font-medium text-primary underline-offset-2 hover:underline">Book a new time</Link>
+          </Banner>
+        ) : null}
+        {requested && !past ? (
+          <Banner tone="gold" icon={Info}>
+            Waiting for {hostShort.split(" ")[0]} to confirm. We’re holding this time for you{b.notify_email ? " and will email you once it’s accepted" : ""}.
           </Banner>
         ) : null}
         {past ? <Banner tone="muted" icon={Info}>This appointment has passed. Want to meet again? <Link href={`/book/${type.slug}`} className="font-medium text-primary underline-offset-2 hover:underline">Book another</Link>.</Banner> : null}
@@ -330,7 +336,7 @@ export function ManageClient(props: {
             </div>
             {planner.slug ? <Link href={`/team/${planner.slug}`} className="mt-3 inline-block text-sm font-medium text-muted-foreground hover:text-foreground hover:underline">About {hostShort.split(" ")[0]} →</Link> : null}
           </div>
-          {!cancelled && !past ? (
+          {!cancelled && !past && !requested ? (
             <div className="border-t p-5">
               <AddToCalendar event={calEvent} icsHref={`/api/booking/manage/${token}?view=ics`} label="Add to calendar" compact />
             </div>
