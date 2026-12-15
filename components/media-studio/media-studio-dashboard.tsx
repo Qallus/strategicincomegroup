@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen, Copy, Download, FileAudio, FileText, ImageIcon, LinkIcon, Mic,
-  Pause, Pencil, Play, RotateCcw, Save, Square, Upload, Video, X,
+  Pause, Pencil, Play, RotateCcw, Save, Share2, Square, Upload, Video, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,7 @@ import { SendToClaudeButton } from "@/components/dev-requests/send-to-claude-but
 import { AskShepherdButton } from "@/components/ai-agent/ask-shepherd-button";
 import { ListenOrderPanel } from "@/components/media-studio/listen-order-panel";
 import { DataView, type DataColumn } from "@/components/dashboard/collection";
+import { ShareMediaDialog, shareText, type ShareableAsset } from "@/components/media-studio/share-media-dialog";
 import { cn } from "@/lib/utils";
 
 type AssetType = "audio" | "video" | "photo" | "document";
@@ -1059,6 +1060,48 @@ function AssetThumb({ asset, active, size = "h-12 w-12" }: { asset: any; active:
   );
 }
 
+const fmtLength = (s?: number | null) => (s ? (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `0:${String(s).padStart(2, "0")}`) : null);
+
+/** Video lanes for the Board view, from the format saved with each file. */
+const VIDEO_LANES = [
+  { id: "wide", label: "Widescreen 16:9" },
+  { id: "vertical", label: "Vertical 9:16 (social)" },
+  { id: "email", label: "Email" },
+  { id: "other", label: "Other" },
+];
+const videoLane = (a: any) => {
+  const f = String(a.metadata?.format ?? "").toLowerCase();
+  return f.includes("vertical") ? "vertical" : f.includes("email") ? "email" : f.includes("wide") ? "wide" : "other";
+};
+
+/** A still from the video itself (or its poster), with its length. Loads only the first frames. */
+function VideoFrame({ asset }: { asset: any }) {
+  const poster = asset.metadata?.poster_url || asset.metadata?.thumbnail_url || undefined;
+  const length = fmtLength(asset.duration_seconds);
+  return (
+    <div className="relative h-full w-full bg-[#0b1226]">
+      {asset.file_url ? (
+        <video
+          src={`${asset.file_url}#t=1`}
+          poster={poster}
+          preload="metadata"
+          muted
+          playsInline
+          tabIndex={-1}
+          aria-hidden
+          className="pointer-events-none h-full w-full object-contain"
+        />
+      ) : null}
+      <span aria-hidden className="absolute inset-0 flex items-center justify-center">
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/30 backdrop-blur-sm">
+          <Play className="ml-0.5 h-5 w-5 fill-current" />
+        </span>
+      </span>
+      {length ? <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">{length}</span> : null}
+    </div>
+  );
+}
+
 function MediaLibrary({
   active,
   assets,
@@ -1076,6 +1119,8 @@ function MediaLibrary({
   const plural = active === "audio" ? "audio files" : active === "document" ? "resources" : `${typeLabel.toLowerCase()}s`;
   const singular = active === "audio" ? "audio file" : typeLabel.toLowerCase();
   const resourceTypeLabel = (asset: any) => resourceTypes.find((r) => r.value === asset.metadata?.resource_type)?.label ?? null;
+  const [sharing, setSharing] = useState<ShareableAsset[] | null>(null);
+  const isVideo = active === "video";
 
   const columns: DataColumn<any>[] = [
     {
@@ -1094,6 +1139,12 @@ function MediaLibrary({
         </span>
       ),
     },
+    ...(isVideo
+      ? [
+          { id: "length", label: "Length", width: 100, sort: (a: any) => a.duration_seconds ?? null, exportValue: (a: any) => fmtLength(a.duration_seconds) ?? "", cell: (a: any) => <span className="tabular-nums">{fmtLength(a.duration_seconds) ?? "—"}</span> },
+          { id: "format", label: "Format", width: 190, sort: (a: any) => a.metadata?.format ?? null, cell: (a: any) => a.metadata?.format ?? "—" },
+        ]
+      : []),
     ...(active === "document"
       ? [{ id: "resource_type", label: "Type", width: 170, sort: resourceTypeLabel, cell: (a: any) => resourceTypeLabel(a) ?? "—" }]
       : []),
@@ -1115,8 +1166,11 @@ function MediaLibrary({
   ];
 
   const statuses = optionsOf(assets.map((a) => a.status || "draft"));
+  const share = (rows: any[]) => setSharing(rows.filter((r) => r.file_url || r.embed_url));
 
   return (
+    <>
+    {sharing?.length ? <ShareMediaDialog assets={sharing} onClose={() => setSharing(null)} /> : null}
     <DataView<any>
       key={active}
       storageKey={`media-studio-${active}`}
@@ -1129,6 +1183,8 @@ function MediaLibrary({
       subtitle={(a) => a.description || a.metadata?.original_filename || a.file_url || a.embed_url || "No description."}
       media={(a) => <AssetThumb asset={a} active={active} />}
       cardImage={(a) => a.metadata?.thumbnail_url || (active === "photo" ? a.file_url : null)}
+      cardMedia={isVideo ? (a) => <VideoFrame asset={a} /> : undefined}
+      board={isVideo ? { lanes: VIDEO_LANES.filter((l) => l.id !== "other" || assets.some((a) => videoLane(a) === "other")), get: videoLane } : undefined}
       badge={(a) => <Badge variant="secondary" className="shrink-0">{a.status || "draft"}</Badge>}
       meta={(a) => <span className="block max-w-[14rem] truncate">{a.visibility || "private"}{a.slug ? ` · /media/${a.slug}` : ""}</span>}
       columns={columns}
@@ -1149,11 +1205,15 @@ function MediaLibrary({
       ]}
       date={(a) => a.metadata?.publish_at || a.created_at}
       actions={[
+        { label: "Share", icon: Share2, show: (sel: any[]) => sel.some((a) => a.file_url || a.embed_url), run: (sel: any[]) => share(sel) },
         ...(onPlay ? [{ label: "Play", icon: Play, single: true, show: (sel: any[]) => Boolean(sel[0]?.file_url), run: (sel: any[]) => onPlay(sel[0]) }] : []),
         ...(onEdit ? [{ label: "Edit", icon: Pencil, single: true, run: (sel: any[]) => onEdit(sel[0]) }] : []),
         { label: "Copy embed", icon: Copy, single: true, show: (sel) => Boolean(sel[0]?.slug), run: (sel) => copyText(embedCode(sel[0])) },
         { label: "Open file", icon: Download, single: true, show: (sel) => Boolean(sel[0]?.file_url), run: (sel) => window.open(sel[0].file_url, "_blank", "noopener,noreferrer") },
-        { label: "Copy link", icon: LinkIcon, single: true, show: (sel) => Boolean(sel[0]?.file_url), run: (sel) => copyText(sel[0].file_url) },
+        {
+          label: "Copy links", icon: LinkIcon, show: (sel) => sel.some((a) => a.file_url),
+          run: async (sel) => { await copyText(sel.length === 1 ? sel[0].file_url : shareText(sel)); return sel.length === 1 ? "Link copied" : `${sel.filter((a) => a.file_url).length} links copied`; },
+        },
       ]}
       preview={(asset, close) =>
         active === "audio" ? (
@@ -1168,11 +1228,12 @@ function MediaLibrary({
         ) : active === "document" ? (
           <ResourceCard asset={asset} onEdit={onEdit ? () => { close(); onEdit(asset); } : undefined} isSuperAdmin={isSuperAdmin} />
         ) : (
-          <GenericMediaCard asset={asset} active={active} />
+          <GenericMediaCard asset={asset} active={active} onShare={asset.file_url || asset.embed_url ? () => { close(); share([asset]); } : undefined} />
         )
       }
       empty={`No ${typeLabel.toLowerCase()} files yet. Create one in the ${typeLabel} Studio tab.`}
     />
+    </>
   );
 }
 
@@ -1239,7 +1300,7 @@ function AudioCard({ asset, onPlay, onEdit }: { asset: any; onPlay: () => void; 
 
 // ─── Generic video/photo card ─────────────────────────────────────────────────
 
-function GenericMediaCard({ asset, active }: { asset: any; active?: AssetType }) {
+function GenericMediaCard({ asset, active, onShare }: { asset: any; active?: AssetType; onShare?: () => void }) {
   return (
     <div className="grid gap-3 rounded-md border p-4">
       {active === "photo" && asset.file_url ? (
@@ -1247,7 +1308,12 @@ function GenericMediaCard({ asset, active }: { asset: any; active?: AssetType })
         <img src={asset.file_url} alt={asset.title ?? ""} className="max-h-[50vh] w-full rounded-md bg-muted object-contain" />
       ) : null}
       {active === "video" && asset.file_url ? (
-        <video src={asset.file_url} controls className="max-h-[50vh] w-full rounded-md bg-black" />
+        <video src={asset.file_url} poster={asset.metadata?.poster_url || undefined} controls playsInline preload="metadata" className="max-h-[50vh] w-full rounded-md bg-black" />
+      ) : null}
+      {onShare ? (
+        <Button size="sm" onClick={onShare} className="w-fit">
+          <Share2 className="h-4 w-4" /> Share
+        </Button>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-semibold">{asset.title}</p>

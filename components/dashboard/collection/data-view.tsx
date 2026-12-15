@@ -82,6 +82,8 @@ export type DataViewProps<T> = {
   media?: (row: T) => React.ReactNode;
   /** Large cover image URL for cards view (blog featured images, media thumbnails). */
   cardImage?: (row: T) => string | null | undefined;
+  /** Custom media for the top of a card (e.g. a video frame). Takes the place of cardImage. */
+  cardMedia?: (row: T) => React.ReactNode;
   badge?: (row: T) => React.ReactNode;
   meta?: (row: T) => React.ReactNode;
   columns: DataColumn<T>[];
@@ -627,7 +629,9 @@ function CardsView<T>(p: ViewProps<T>) {
         const id = p.getId(r);
         return (
           <div key={id} {...clickable(p, r)} className={cn("flex flex-col overflow-hidden rounded-xl border bg-card p-4 transition", (p.onOpen || p.preview) && "cursor-pointer hover:border-primary/40 hover:shadow-md", p.selected.has(id) && "border-primary/50 ring-1 ring-primary/30")}>
-            {p.cardImage ? (
+            {p.cardMedia ? (
+              <div className="-mx-4 -mt-4 mb-4 aspect-[16/9] overflow-hidden border-b bg-muted">{p.cardMedia(r)}</div>
+            ) : p.cardImage ? (
               <div className="-mx-4 -mt-4 mb-4 aspect-[16/9] overflow-hidden border-b bg-muted">
                 {p.cardImage(r) ? (
                   // eslint-disable-next-line @next/next/no-img-element
