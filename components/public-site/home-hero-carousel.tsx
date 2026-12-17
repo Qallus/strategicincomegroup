@@ -516,9 +516,9 @@ const SLIDES: Slide[] = [
   {
     key: "bree",
     name: "Bree",
-    alt: "Bree Sigler, Client Service Associate at Strategic Income Group, in a studio portrait",
-    image: "/team/hero/bree-sigler.webp",
-    cutout: "/team/hero/bree-sigler-cutout.webp",
+    alt: "Bree Sigler, Client Service Associate at Strategic Income Group, in a navy suit",
+    image: "/team/hero/bree-sigler-navy-suit.webp",
+    cutout: "/team/hero/bree-sigler-navy-suit-cutout.webp",
     frame: "studio",
     tone: "dark",
     stops: ["#2f6b45", "#1d4a2f", "#12301f", "#0a2015"],
