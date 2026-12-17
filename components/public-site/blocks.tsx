@@ -207,7 +207,7 @@ export function CheckList({ items, className, columns = 1 }: { items: readonly s
 const PLANNER_CUTOUTS: Record<string, string> = {
   "chad-manberg": "/team/hero/chad-manberg-cutout.webp",
   "keri-alcos": "/team/hero/keri-alcos-cutout.webp",
-  "laurie-simons": "/team/hero/laurie-simons-cutout.webp",
+  "laurie-simons": "/team/hero/laurie-simons-gray-suit-cutout.webp",
 };
 
 /** "Schedule Online" — the three planners with booking links, as on the live site. */
