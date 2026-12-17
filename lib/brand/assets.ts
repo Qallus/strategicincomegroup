@@ -7,7 +7,10 @@
 // PNG because most email clients (Gmail, Outlook) strip SVG. The base tracks the
 // site domain via env (set NEXT_PUBLIC_SITE_URL), defaulting to the primary domain
 // so emails depend only on the app's canonical host, never a subdomain.
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://strategicincomegroup.com").replace(/\/$/, "");
+import { EMAIL_ASSET_BASE } from "@/lib/email/logo";
+
+// Logos come from the app host (see lib/email/logo.ts): the main domain doesn't serve /brand yet.
+const SITE = EMAIL_ASSET_BASE;
 
 export const BRAND_KIT = {
   name: "Strategic Income Group",

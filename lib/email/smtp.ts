@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { withEmailLogo } from "./logo";
 import { getCredential, getProviderConfig } from "@/lib/credentials/server";
 
 export type SendEmailInput = {
@@ -104,7 +105,9 @@ async function sendViaResend(input: SendEmailInput, cfg: Record<string, string |
   return { ok: true, skipped: false, messageId: data.id };
 }
 
-export async function sendSmtpEmail(input: SendEmailInput): Promise<SmtpResult> {
+export async function sendSmtpEmail(raw: SendEmailInput): Promise<SmtpResult> {
+  // Every email carries the SIG logo.
+  const input: SendEmailInput = raw.html ? { ...raw, html: withEmailLogo(raw.html) } : raw;
   const resend = await resendConfig();
   if (resend.api_key) {
     return sendViaResend(input, resend);

@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { EMAIL_ASSET_BASE } from "@/lib/email/logo";
 import {
   AlignCenter,
   AlignLeft,
@@ -982,8 +983,7 @@ function resolveImageUrl(url: string) {
   if (/^(https?:)?\/\//i.test(url) || url.startsWith("{{")) return url;
   // Absolutize relative logo/media paths for email (relative URLs don't resolve in
   // an email client). Tracks the site domain via env; defaults to the primary domain.
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://strategicincomegroup.com";
-  return `${siteUrl.replace(/\/$/, "")}/${url.replace(/^\//, "")}`;
+  return `${EMAIL_ASSET_BASE}/${url.replace(/^\//, "")}`;
 }
 
 function encodeSchema(schema: EmailBuilderSchema) {

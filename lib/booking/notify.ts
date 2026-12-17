@@ -15,6 +15,7 @@ import { toE164 } from "@/lib/sms/contacts";
 import { createDashboardNotification } from "@/lib/notifications/notify";
 import { dmBadge, getNotifierId } from "@/lib/notifications/system-dm";
 import { CONTACT } from "@/lib/public-site/site-data";
+import { emailLogoImg } from "@/lib/email/logo";
 import { ROLES } from "@/lib/rbac/roles";
 import { buildIcs, googleCalendarUrl, type CalendarEvent } from "./ics";
 import { recordBookingNotifications } from "./data";
@@ -147,8 +148,8 @@ export function emailShell(opts: { preheader: string; heading: string; intro: st
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f3ee;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e7e2d8">
 <tr><td style="background:#101a33;padding:22px 28px;border-bottom:3px solid #c9a46a">
-<div style="color:#c9a46a;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700">Strategic Income Group</div>
-<div style="color:#ffffff;font-family:Georgia,serif;font-size:24px;line-height:1.25;margin-top:6px">${esc(opts.heading)}</div>
+${emailLogoImg("white", 190)}
+<div style="color:#ffffff;font-family:Georgia,serif;font-size:24px;line-height:1.25;margin-top:16px">${esc(opts.heading)}</div>
 </td></tr>
 <tr><td style="padding:26px 28px 8px">
 ${opts.status ? badgeHtml(opts.status) : ""}

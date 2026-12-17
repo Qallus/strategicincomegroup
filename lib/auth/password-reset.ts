@@ -1,5 +1,6 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendSmtpEmail } from "@/lib/email/smtp";
+import { emailLogoUrl } from "@/lib/email/logo";
 
 // Generates a Supabase recovery link WITHOUT Supabase sending the email, then delivers
 // the branded link through the app's own Resend/SMTP. Shared by the admin action and the
@@ -33,7 +34,7 @@ function resetEmailHtml(link: string): string {
   <tr><td align="center">
     <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:8px;overflow:hidden;">
       <tr><td style="padding:36px 40px 20px;text-align:center;">
-        <img src="https://strategicincomegroup.com/brand/sig-logo.png" width="88" alt="Strategic Income Group" style="display:block;width:88px;height:auto;margin:0 auto 8px;" />
+        <img src="${emailLogoUrl("navy")}" width="180" alt="Strategic Income Group" style="display:block;width:180px;height:auto;margin:0 auto 12px;" />
         <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:0.22em;color:${INK};">STRATEGIC INCOME GROUP</div>
       </td></tr>
       <tr><td style="padding:8px 40px 8px;">
