@@ -5,7 +5,7 @@ import { getTeamMember } from "@/lib/public-site/team";
 import { clientArticles, clientEvents, publicSeed } from "./cards";
 import { SAMPLE_START } from "./start";
 import type { AlertSettings } from "./alert-topics";
-import type { ClientDoc, ClientMessage, ClientProfile, ClientTask, MeetingCard, PlanPage, TeamCard } from "./types";
+import type { ClientNotice, ClientDoc, ClientMessage, ClientProfile, ClientTask, MeetingCard, PlanPage, TeamCard } from "./types";
 
 // Made-up client for "View as Client". Nothing here reads a client's record;
 // events and articles are the same ones on the public site.
@@ -26,7 +26,7 @@ export const sampleTeam: TeamCard[] = [
 export function sampleMeeting(): MeetingCard {
   const start = days(9);
   start.setUTCHours(17, 0, 0, 0);
-  return { id: NOBODY, reference: "SAMPLE", name: "Annual review", host: laurie.name, start: start.toISOString(), end: new Date(+start + 3_600_000).toISOString(), timezone: "America/Phoenix", where: "SIG office", status: "confirmed", upcoming: true, canChange: true, cutoff: days(8).toISOString(), maxAdvanceDays: 60 };
+  return { id: NOBODY, reference: "SAMPLE", name: "Annual review", host: laurie.name, start: start.toISOString(), end: new Date(+start + 3_600_000).toISOString(), timezone: "America/Phoenix", where: "SIG office", status: "pending", upcoming: true, canChange: true, cutoff: days(8).toISOString(), maxAdvanceDays: 60 };
 }
 export const sampleMessages = (): ClientMessage[] => [
   { id: "1", from: "client", name: SAMPLE_NAME, body: "Is my review still on for next week?", at: days(-1).toISOString(), file: null },
@@ -61,4 +61,15 @@ export async function samplePortalSeed(): Promise<Record<string, WidgetDataResul
     "c_review:{}": ok({ next: date(45) }),
     "c_tasks:{}": ok(sampleTasks().filter((t) => t.status === "open")), "c_documents:{}": ok(sampleDocs().filter((d) => d.from !== "You")),
   };
+}
+
+/** The bell for the sample client: one appointment waiting for approval. */
+export const sampleCounts = { unread: 1, messages: 0, pending: 1, tone: "pending" as const };
+export function sampleNotices(): ClientNotice[] {
+  return [
+    { id: "n1", kind: "appointment_pending", title: "Your appointment request is waiting for your planner's approval", href: "/client/appointments", read: false, at: days(0).toISOString() },
+    { id: "n2", kind: "appointment_confirmed", title: "Your appointment is approved and confirmed", href: "/client/appointments", read: true, at: days(-30).toISOString() },
+    { id: "n3", kind: "appointment_declined", title: "Your planner couldn't approve that time. Please pick another.", href: "/client/appointments", read: true, at: days(-32).toISOString() },
+    { id: "n4", kind: "message", title: "You have a new message from SIG", href: "/client/messages", read: true, at: days(-35).toISOString() },
+  ];
 }

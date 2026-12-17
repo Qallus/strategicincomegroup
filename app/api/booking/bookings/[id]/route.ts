@@ -66,7 +66,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (action === "decline") {
       const { booking, type } = await loadPair(id);
       if (booking.status !== "pending") throw new Error("This appointment isn't waiting for approval.");
-      const declined = await cancelBooking({ booking, type, reason: body?.reason ? String(body.reason).slice(0, 500) : "Declined by planner", by: "staff" });
+      const cancelled = await cancelBooking({ booking, type, reason: body?.reason ? String(body.reason).slice(0, 500) : "Declined by planner", by: "staff" });
+      const declinedAt = new Date().toISOString();
+      // Before 202612170100 the column doesn't exist; the decline still stands.
+      const { error: markErr } = await createSupabaseAdminClient().from("bookings").update({ declined_at: declinedAt }).eq("id", id);
+      const declined: Booking = markErr ? cancelled : { ...cancelled, declined_at: declinedAt };
       after(async () => {
         try { await notifyBookingChanged({ kind: "declined", booking: declined, type, by: "staff", reason: declined.cancel_reason }); }
         catch (e) { console.error("[booking] decline notify failed", declined.reference, e instanceof Error ? e.message : e); }

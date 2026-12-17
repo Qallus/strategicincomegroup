@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarCheck, CalendarClock, CalendarX2, CheckCircle2, Loader2, MapPin, Phone } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX2, CheckCircle2, Hourglass, Loader2, MapPin, Phone } from "lucide-react";
 import { BookingCalendar, Empty } from "@/components/booking/booking-calendar";
 import { fmtDayYear, fmtTime, tzName } from "@/components/booking/format";
 import { NotifyPrefs } from "@/components/booking/notify-prefs";
@@ -12,13 +12,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Slot } from "@/lib/booking/types";
+import { APPROVAL } from "@/lib/client/appointment-status";
 import type { BookableMeeting, MeetingCard } from "@/lib/client/types";
 import { CONTACT } from "@/lib/public-site/site-data";
+import { cn } from "@/lib/utils";
+import { ApprovalChip } from "./approval-chip";
 import { clientPost, Questions, unanswered, type Answers } from "./questions";
 
 const API = "/api/client/appointments";
 const when = (m: { start: string; end: string; timezone: string }) => `${fmtTime(m.start, m.timezone)} – ${fmtTime(m.end, m.timezone)} (${tzName(m.timezone)})`;
 const STATUS: Record<string, string> = { canceled: "Canceled", completed: "Done", no_show: "Missed" };
+type Done = { text: string; pending: boolean };
+
 type Mode = { book: BookableMeeting } | { move: MeetingCard };
 
 export function Appointments({ meetings, options, email, phone, startBooking }: { meetings: MeetingCard[]; options: BookableMeeting[]; email: string | null; phone: string | null; startBooking: boolean }) {
@@ -26,11 +31,12 @@ export function Appointments({ meetings, options, email, phone, startBooking }: 
   const [mode, setMode] = useState<Mode | null>(startBooking && options.length === 1 ? { book: options[0] } : null);
   const [choosing, setChoosing] = useState(startBooking && options.length > 1);
   const [canceling, setCanceling] = useState<MeetingCard | null>(null);
-  const [done, setDone] = useState("");
+  const [done, setDone] = useState<Done | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const upcoming = meetings.filter((m) => m.upcoming).reverse();
   const past = meetings.filter((m) => !m.upcoming);
-  const finish = (text: string) => {
+  const waiting = upcoming.filter((m) => m.status === "pending").length;
+  const finish = (text: Done) => {
     setMode(null);
     setChoosing(false);
     setDone(text);
@@ -38,7 +44,7 @@ export function Appointments({ meetings, options, email, phone, startBooking }: 
     requestAnimationFrame(() => top.current?.focus());
   };
   const begin = () => {
-    setDone("");
+    setDone(null);
     if (options.length === 1) setMode({ book: options[0] });
     else setChoosing(true);
   };
@@ -51,7 +57,18 @@ export function Appointments({ meetings, options, email, phone, startBooking }: 
         {options.length ? <Button className="h-12 text-base" onClick={begin}><CalendarCheck className="h-5 w-5" /> Book a meeting</Button>
           : <Button asChild className="h-12 text-base"><a href={CONTACT.phoneHref}><Phone className="h-5 w-5" /> Call to book</a></Button>}
       </div>
-      {done ? <p role="status" className="flex items-center gap-3 rounded-xl border border-brand-sage/40 bg-brand-sage/10 p-4 text-base"><CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> {done}</p> : null}
+      {done ? done.pending ? (
+        <div role="status" className={cn("flex items-start gap-3 rounded-xl border p-4 text-base", APPROVAL.pending.chip)}>
+          <Hourglass className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+          <div><p className="font-semibold">{done.text}</p><p className="mt-1">{APPROVAL.pending.note}</p></div>
+        </div>
+      ) : <p role="status" className="flex items-center gap-3 rounded-xl border border-brand-sage/40 bg-brand-sage/10 p-4 text-base"><CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> {done.text}</p> : null}
+      {waiting && !done?.pending ? (
+        <p className={cn("flex items-start gap-3 rounded-xl border p-4 text-base", APPROVAL.pending.chip)}>
+          <Hourglass className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+          <span>{waiting === 1 ? "1 appointment is" : `${waiting} appointments are`} waiting for your planner&rsquo;s approval. It&rsquo;s not confirmed until it&rsquo;s approved.</span>
+        </p>
+      ) : null}
 
       {choosing ? (
         <section className="space-y-3">
@@ -72,15 +89,17 @@ export function Appointments({ meetings, options, email, phone, startBooking }: 
           <article key={m.id} className="sig-dash-card flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
             <DateTile iso={m.start} tz={m.timezone} />
             <div className="min-w-0 flex-1 text-base">
+              <ApprovalChip m={m} className="mb-2" />
               <h3 className="text-lg font-semibold">{m.name} with {m.host}</h3>
               <p>{fmtDayYear(m.start, m.timezone)}</p>
+              {m.status === "pending" ? <p className="text-sm text-muted-foreground">Not confirmed yet. We&rsquo;re holding this time while {m.host.split(",")[0]} reviews it.</p> : null}
               <p className="text-muted-foreground">{when(m)}</p>
               <p className="flex items-start gap-1.5 text-muted-foreground"><MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden /> {m.where}</p>
               {m.canChange ? null : <p className="mt-2 text-sm">To change this meeting, call <a className="font-semibold hover:underline" href={CONTACT.phoneHref}>{CONTACT.phone}</a>.</p>}
             </div>
             {m.canChange ? (
               <div className="flex flex-wrap gap-2 sm:flex-col">
-                <Button variant="outline" className="h-11 text-base" onClick={() => { setDone(""); setMode({ move: m }); }}><CalendarClock className="h-5 w-5" /> Change time</Button>
+                <Button variant="outline" className="h-11 text-base" onClick={() => { setDone(null); setMode({ move: m }); }}><CalendarClock className="h-5 w-5" /> Change time</Button>
                 <Button variant="ghost" className="h-11 text-base" onClick={() => setCanceling(m)}><CalendarX2 className="h-5 w-5" /> Cancel</Button>
               </div>
             ) : null}
@@ -94,12 +113,12 @@ export function Appointments({ meetings, options, email, phone, startBooking }: 
           <ul className="sig-dash-card divide-y">{past.map((m) => (
             <li key={m.id} className="flex items-center justify-between gap-4 px-5 py-4 text-base">
               <span><span className="block font-medium">{m.name} with {m.host}</span><span className="text-sm text-muted-foreground">{fmtDayYear(m.start, m.timezone)}</span></span>
-              <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">{STATUS[m.status] ?? "Past"}</span>
+              {m.declined ? <ApprovalChip m={m} className="shrink-0" /> : <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">{STATUS[m.status] ?? "Past"}</span>}
             </li>
           ))}</ul>
         </section>
       ) : null}
-      <CancelDialog key={canceling?.id ?? "none"} m={canceling} onClose={() => setCanceling(null)} onDone={() => { setCanceling(null); finish("Your meeting is canceled."); }} />
+      <CancelDialog key={canceling?.id ?? "none"} m={canceling} onClose={() => setCanceling(null)} onDone={() => { setCanceling(null); finish({ text: "Your meeting is canceled.", pending: false }); }} />
     </div>
   );
 }
@@ -114,7 +133,7 @@ function DateTile({ iso, tz }: { iso: string; tz: string }) {
   );
 }
 
-function PickTime({ mode, email, phone: phoneOnFile, onBack, onDone }: { mode: Mode; email: string | null; phone: string | null; onBack: () => void; onDone: (text: string) => void }) {
+function PickTime({ mode, email, phone: phoneOnFile, onBack, onDone }: { mode: Mode; email: string | null; phone: string | null; onBack: () => void; onDone: (d: Done) => void }) {
   const book = "book" in mode ? mode.book : null;
   const move = "move" in mode ? mode.move : null;
   const m = (book ?? move)!;
@@ -154,8 +173,12 @@ function PickTime({ mode, email, phone: phoneOnFile, onBack, onDone }: { mode: M
     setBusy(true);
     setError("");
     try {
-      await clientPost(API, book ? { action: "book", typeId: book.id, start: slot.start, answers, phone, notifyEmail, notifySms } : { action: "move", id: m.id, start: slot.start });
-      onDone(`${book ? "You're booked" : "Your meeting moved"}: ${fmtDayYear(slot.start, m.timezone)} at ${fmtTime(slot.start, m.timezone)}.`);
+      const r = await clientPost<{ status?: string }>(API, book ? { action: "book", typeId: book.id, start: slot.start, answers, phone, notifyEmail, notifySms } : { action: "move", id: m.id, start: slot.start });
+      const at = `${fmtDayYear(slot.start, m.timezone)} at ${fmtTime(slot.start, m.timezone)}`;
+      const pending = r.status === "pending" || (!book && move?.status === "pending");
+      onDone(pending
+        ? { text: `${book ? "Request sent" : "New time requested"}: ${at}. Waiting for ${m.host.split(",")[0]} to approve it.`, pending: true }
+        : { text: `${book ? "You're booked" : "Your meeting moved"}: ${at}.`, pending: false });
     } catch (e) {
       setError((e as Error).message);
       if ((e as { taken?: boolean }).taken) {
@@ -188,7 +211,13 @@ function PickTime({ mode, email, phone: phoneOnFile, onBack, onDone }: { mode: M
               {notifyEmail && email ? <p className="text-sm text-muted-foreground">Emails go to {email}.</p> : null}
             </>
           ) : null}
-          <Button className="h-12 w-full text-base sm:w-auto" disabled={busy || noPhone || Boolean(book && unanswered(book.questions, answers))} onClick={save}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : null} {book ? "Book this time" : "Move my meeting"}</Button>
+          {book?.needsApproval ? (
+            <p className={cn("flex items-start gap-3 rounded-xl border p-4 text-base", APPROVAL.pending.chip)}>
+              <Hourglass className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              <span><strong>Your planner approves every appointment.</strong> This sends a request to {book.host.split(",")[0]}. It isn&rsquo;t confirmed until it&rsquo;s approved, and we&rsquo;ll let you know as soon as it is.</span>
+            </p>
+          ) : null}
+          <Button className="h-12 w-full text-base sm:w-auto" disabled={busy || noPhone || Boolean(book && unanswered(book.questions, answers))} onClick={save}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : null} {book ? (book.needsApproval ? "Request this time" : "Book this time") : "Move my meeting"}</Button>
         </section>
       ) : null}
     </div>

@@ -41,6 +41,7 @@ export function toOption(t: BookingType, planner: PlannerInfo | null, listed: bo
     hostName: planner?.name ?? t.host_name ?? null,
     planner,
     listed,
+    requiresApproval: t.requires_approval !== false,
   };
 }
 

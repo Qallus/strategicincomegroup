@@ -12,6 +12,7 @@ import { CLIENT_PAGES } from "@/lib/client/widgets";
 import { CONTACT } from "@/lib/public-site/site-data";
 import { cn } from "@/lib/utils";
 import { ClientFab } from "./client-fab";
+import { APPROVAL, bellBadge, type BellTone } from "@/lib/client/appointment-status";
 import { COUNTS_CHANGED } from "./counts";
 import { ClientPhoto } from "./photo";
 import { PAGE_ICONS } from "./features";
@@ -19,7 +20,9 @@ import { PAGE_ICONS } from "./features";
 const SIDEBAR = "sig-client-sidebar-collapsed";
 
 /** The client portal frame: same look as the team dashboard, with a short menu. */
-export function ClientShell({ name, pagesOff, menu, base = "/client", photo = null, tools, banner, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; photo?: string | null; tools?: React.ReactNode; banner?: React.ReactNode; children: React.ReactNode }) {
+export type ShellCounts = { unread: number; messages: number; pending: number; tone: BellTone };
+
+export function ClientShell({ name, pagesOff, menu, base = "/client", photo = null, tools, banner, sampleCounts, children }: { name: string; pagesOff: string[]; menu: boolean; base?: string; photo?: string | null; tools?: React.ReactNode; banner?: React.ReactNode; /** Fixed counts for the sample-client preview. */ sampleCounts?: ShellCounts; children: React.ReactNode }) {
   const path = usePathname();
   const items = [{ href: base, label: "Overview", icon: Home }, ...CLIENT_PAGES.filter((p) => !pagesOff.includes(p.id)).map((p) => ({ href: p.href.replace("/client", base), label: p.label, icon: PAGE_ICONS[p.id] })), { href: `${base}/settings`, label: "Settings", icon: Settings }];
   const [more, setMore] = useState(false);
@@ -37,13 +40,13 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", photo = nu
       localStorage.setItem(SIDEBAR, next ? "1" : "0");
     } catch { /* still works until the page reloads */ }
   };
-  const [counts, setCounts] = useState({ unread: 0, messages: 0 });
+  const [counts, setCounts] = useState<ShellCounts>(sampleCounts ?? { unread: 0, messages: 0, pending: 0, tone: "none" });
   const live = menu && !banner;
   // Checked on each page change, and when a page marks something read. Never on a timer: that would keep a login alive.
   useEffect(() => {
     if (!live) return;
     let on = true;
-    const get = () => fetch("/api/client/notifications", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((c) => { if (on && c) setCounts(c); }).catch(() => {});
+    const get = () => fetch("/api/client/notifications", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((c) => { if (on && c) setCounts({ unread: c.unread ?? 0, messages: c.messages ?? 0, pending: c.pending ?? 0, tone: c.tone ?? "other" }); }).catch(() => {});
     void get();
     window.addEventListener(COUNTS_CHANGED, get);
     return () => {
@@ -51,7 +54,13 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", photo = nu
       window.removeEventListener(COUNTS_CHANGED, get);
     };
   }, [live, path]);
-  const waiting = (href: string) => (href.endsWith("/messages") ? counts.messages : 0);
+  const waiting = (href: string) => (href.endsWith("/messages") ? counts.messages : href.endsWith("/appointments") ? counts.pending : 0);
+  // Messages are red; appointments waiting for the planner's approval are amber.
+  const badge = (href: string) => (href.endsWith("/appointments") ? APPROVAL.pending.badge : "bg-destructive text-destructive-foreground");
+  const said = (href: string, n: number) => (href.endsWith("/appointments") ? `${n} waiting for approval` : `${n} new`);
+  const bellLabel = counts.unread
+    ? `Notifications, ${counts.unread} new${counts.tone === "declined" ? ", an appointment needs a new time" : counts.tone === "pending" ? ", an appointment is waiting for approval" : counts.tone === "approved" ? ", an appointment was approved" : ""}`
+    : "Notifications";
   const bar = items.slice(0, 4).map((i) => (i.label === "Appointments" ? { ...i, label: "Book" } : i));
   const rest = items.slice(4);
   const tab = (active: boolean) => cn("flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-primary" : "text-muted-foreground");
@@ -79,9 +88,9 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", photo = nu
           <TooltipProvider delayDuration={100}>
           <nav aria-label="Main" className="sidebar-scroll min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
             {items.map((i) => (
-              <NavTip key={i.href} label={i.label} on={small}><Link href={i.href} aria-current={on(i.href) ? "page" : undefined} aria-label={small ? `${i.label}${waiting(i.href) ? `, ${waiting(i.href)} new` : ""}` : undefined} className={cn("relative flex h-12 items-center gap-3 rounded-md text-base font-medium transition-colors", on(i.href) ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground", small ? "justify-center" : "px-3")}>
+              <NavTip key={i.href} label={i.label} on={small}><Link href={i.href} aria-current={on(i.href) ? "page" : undefined} aria-label={small ? `${i.label}${waiting(i.href) ? `, ${said(i.href, waiting(i.href))}` : ""}` : undefined} className={cn("relative flex h-12 items-center gap-3 rounded-md text-base font-medium transition-colors", on(i.href) ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground", small ? "justify-center" : "px-3")}>
                 <i.icon className="h-5 w-5 shrink-0" aria-hidden /> {small ? null : i.label}
-                {waiting(i.href) && small ? <span className="absolute right-1.5 top-2 h-2.5 w-2.5 rounded-full bg-destructive" aria-hidden /> : waiting(i.href) ? <span className="ml-auto rounded-full bg-destructive px-2 text-xs font-bold text-destructive-foreground"><span className="sr-only">New: </span>{waiting(i.href)}</span> : null}
+                {waiting(i.href) && small ? <span className={cn("absolute right-1.5 top-2 h-2.5 w-2.5 rounded-full", badge(i.href))} aria-hidden /> : waiting(i.href) ? <span className={cn("ml-auto rounded-full px-2 text-xs font-bold", badge(i.href))} title={said(i.href, waiting(i.href))}><span className="sr-only">{i.href.endsWith("/appointments") ? "Waiting for approval: " : "New: "}</span>{waiting(i.href)}</span> : null}
               </Link></NavTip>
             ))}
           </nav>
@@ -101,7 +110,7 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", photo = nu
             {menu ? <Link href={`${base}/profile`} aria-label="Your profile" className="flex min-h-10 items-center gap-2 text-base font-medium hover:underline"><ClientPhoto src={photo} name={name} className="h-9 w-9 text-sm" /><span className="hidden sm:block">{name}</span></Link> : <span className="hidden text-base font-medium sm:block">{name}</span>}
             {tools}
             {live ? <>
-              <Button asChild variant="ghost" size="icon" className="relative h-10 w-10"><Link href="/client/notifications" aria-label={counts.unread ? `Notifications, ${counts.unread} new` : "Notifications"}><Bell className="h-5 w-5" />{counts.unread ? <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground" aria-hidden>{counts.unread > 99 ? "99+" : counts.unread}</span> : null}</Link></Button>
+              <Button asChild variant="ghost" size="icon" className="relative h-10 w-10"><Link href={`${base}/notifications`} aria-label={bellLabel} title={bellLabel}><Bell className="h-5 w-5" />{counts.unread ? <span className={cn("absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold transition-colors", bellBadge(counts.tone))} aria-hidden>{counts.unread > 99 ? "99+" : counts.unread}</span> : null}</Link></Button>
               <Button asChild variant="ghost" size="icon" className="h-10 w-10"><Link href="/client/settings" aria-label="Settings"><Settings className="h-5 w-5" /></Link></Button>
             </> : null}
             <ThemeToggle />
@@ -115,7 +124,7 @@ export function ClientShell({ name, pagesOff, menu, base = "/client", photo = nu
       {menu ? (
         <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card/95 backdrop-blur lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
           {bar.map((i) => (
-            <Link key={i.href} href={i.href} aria-current={on(i.href) ? "page" : undefined} className={cn(tab(on(i.href)), "relative")}><i.icon className="h-5 w-5" aria-hidden /> {i.label}{waiting(i.href) ? <span className="absolute right-1/4 top-2 h-2.5 w-2.5 rounded-full bg-destructive"><span className="sr-only">New messages</span></span> : null}</Link>
+            <Link key={i.href} href={i.href} aria-current={on(i.href) ? "page" : undefined} className={cn(tab(on(i.href)), "relative")}><i.icon className="h-5 w-5" aria-hidden /> {i.label}{waiting(i.href) ? <span className={cn("absolute right-1/4 top-2 h-2.5 w-2.5 rounded-full", badge(i.href))}><span className="sr-only">{i.href.endsWith("/appointments") ? "Waiting for approval" : "New messages"}</span></span> : null}</Link>
           ))}
           {rest.length ? (
             <Sheet open={more} onOpenChange={setMore}>

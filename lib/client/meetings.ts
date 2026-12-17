@@ -52,6 +52,7 @@ export async function bookableMeetings(contactId: string): Promise<BookableMeeti
   return (await typesFor(contactId)).map((t) => ({
     id: t.id, name: t.name, description: t.description, minutes: t.duration_minutes, host: t.host_name ?? "your planner",
     where: locationText(t, t.office), timezone: t.timezone, maxAdvanceDays: t.max_advance_days, questions: t.questions ?? [],
+    needsApproval: t.requires_approval !== false,
   }));
 }
 
@@ -72,6 +73,7 @@ export async function clientMeetings(contactId: string): Promise<MeetingCard[]> 
     return [{
       id: b.id, reference: b.reference, name: b.t.name, host: b.t.host_name ?? "SIG", start: b.start_at, end: b.end_at, timezone: b.timezone, where: locationText(b, b.t.office),
       status: b.status, upcoming: b.status !== "canceled" && b.status !== "completed" && b.status !== "no_show" && new Date(b.end_at) > new Date(), canChange: state.ok, cutoff: state.cutoff, maxAdvanceDays: b.t.max_advance_days,
+      declined: b.status === "canceled" && Boolean(b.declined_at),
     }];
   });
 }
@@ -92,7 +94,7 @@ type Consent = { ip: string | null; userAgent: string | null };
 export type Later = () => Promise<unknown>;
 
 /** Each change returns the emails to send after the reply, so a slow email never holds it up. */
-export async function bookMeeting(me: ClientIdentity, b: Record<string, unknown>, consent: Consent): Promise<Later> {
+export async function bookMeeting(me: ClientIdentity, b: Record<string, unknown>, consent: Consent): Promise<Later & { status: Booking["status"] }> {
   const type = await typeFor(me.contactId, String(b.typeId ?? ""));
   const start = new Date(String(b.start ?? ""));
   if (Number.isNaN(start.getTime())) throw new ClientApiError("Please pick a time.", 400);
@@ -111,7 +113,7 @@ export async function bookMeeting(me: ClientIdentity, b: Record<string, unknown>
     notify: { ...notify, sms_consent_text: notify.sms ? BOOKING_SMS_CONSENT_TEXT : null, consent_ip: consent.ip, consent_user_agent: consent.userAgent },
   }).catch((e) => { throw /just taken/i.test(String(e?.message)) ? new SlotTakenError() : e; });
   await log(me, "meeting_booked", booking, consent.ip);
-  return () => notifyBookingCreated({ booking, type, notify, consent, manageUrl: portalLink() });
+  return Object.assign(() => notifyBookingCreated({ booking, type, notify, consent, manageUrl: portalLink() }), { status: booking.status });
 }
 
 export async function moveMeeting(me: ClientIdentity, b: Record<string, unknown>, ip: string | null): Promise<Later> {

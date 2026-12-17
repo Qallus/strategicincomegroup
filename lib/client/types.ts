@@ -48,9 +48,13 @@ export type ArticleCard = { title: string; href: string; date: string; minutes: 
 export type MeetingCard = {
   id: string; reference: string; name: string; host: string; start: string; end: string; timezone: string; where: string;
   status: BookingStatus; upcoming: boolean; canChange: boolean; cutoff: string; maxAdvanceDays: number;
+  /** The planner turned this request down. */
+  declined?: boolean;
 };
 export type BookableMeeting = {
   id: string; name: string; description: string | null; minutes: number; host: string; where: string; timezone: string; maxAdvanceDays: number; questions: IntakeQuestion[];
+  /** The planner must approve a booking before it's confirmed. */
+  needsApproval: boolean;
 };
 export type ClientEvent = {
   id: string; slug: string; title: string; summary: string | null; image: string | null; start: string; end: string | null; timezone: string; place: string;
@@ -66,7 +70,7 @@ export type StaffDoc = { id: string; title: string; fileName: string; category: 
 export type DocCard = { id: string; title: string; category: string; at: string; isNew: boolean };
 export type ClientTask = { id: string; title: string; details: string | null; due: string | null; wantsFile: boolean; status: "open" | "done" | "canceled"; doneAt: string | null };
 
-export type ClientNotice = { id: string; title: string; href: string; read: boolean; at: string };
+export type ClientNotice = { id: string; kind: string; title: string; href: string; read: boolean; at: string };
 export type ClientMessage = { id: string; from: "client" | "staff"; name: string; body: string; at: string; file: { id: string | null; title: string } | null };
 export type MessagePage = { messages: ClientMessage[]; more: boolean };
 export type MessageCard = { unread: number; last: { name: string; body: string; at: string } | null };

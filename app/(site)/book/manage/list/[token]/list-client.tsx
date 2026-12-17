@@ -9,7 +9,7 @@ import { fmtDayYear, fmtTime, tzName } from "@/components/booking/format";
 import type { AccessListItem } from "@/lib/booking/manage";
 
 const ICONS: Record<string, typeof Video> = { video: Video, phone: Phone, in_person: MapPin, custom: Clock };
-const STATUS: Record<string, string> = { confirmed: "Confirmed", pending: "Pending", canceled: "Cancelled", completed: "Completed", no_show: "Missed" };
+const STATUS: Record<string, string> = { confirmed: "Confirmed", pending: "Waiting for approval", canceled: "Cancelled", completed: "Completed", no_show: "Missed" };
 
 type State = "valid" | "used" | "expired" | "invalid";
 
@@ -91,7 +91,7 @@ function Section({ title, items, empty, muted, headingRef }: {
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{i.typeName}</span>
-                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", i.status === "canceled" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary")}>{STATUS[i.status] ?? i.status}</span>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", i.status === "canceled" ? "bg-muted text-muted-foreground" : i.status === "pending" ? "bg-amber-500/15 text-amber-900 dark:text-amber-200" : "bg-primary/10 text-primary")}>{STATUS[i.status] ?? i.status}</span>
                     </span>
                     <span className="mt-1 block text-sm text-muted-foreground">
                       {fmtDayYear(i.start_at, i.timezone)} · {fmtTime(i.start_at, i.timezone)} ({tzName(i.timezone)})

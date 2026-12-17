@@ -11,7 +11,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertCircle, ArrowLeft, ArrowRight, CalendarCheck2, CalendarDays, Check, ChevronDown, ChevronUp, Clock, Globe, Loader2,
-  Lock, Mail, MapPin, MessageSquareText, Phone, Settings2, Sparkles, UserRound, Video,
+  Hourglass, Lock, Mail, MapPin, MessageSquareText, Phone, Settings2, Sparkles, UserRound, Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +48,8 @@ export type MeetingOption = {
   planner: PlannerInfo | null;
   /** False for pages reachable by link only (not listed in the planner tabs / step-1 cards). */
   listed: boolean;
+  /** The planner must approve each booking before it's confirmed. */
+  requiresApproval?: boolean;
 };
 type Result = {
   reference: string; message: string | null; start: string; end: string;
@@ -264,7 +266,9 @@ export function BookingFlow(props: {
     else if (step === 3) void submit();
   }
   const canContinue = (step === 1 && Boolean(opt)) || (step === 2 && Boolean(selectedSlot)) || (step === 3 && !submitting);
-  const continueLabel = step === 3 ? (submitting ? "Booking…" : "Confirm booking") : "Continue";
+  const asks = opt?.requiresApproval !== false;
+  const submitLabel = asks ? "Request this time" : "Confirm booking";
+  const continueLabel = step === 3 ? (submitting ? "Sending…" : submitLabel) : "Continue";
 
   function chooseType(slug: string) {
     const next = options.find((o) => o.slug === slug);
@@ -278,7 +282,7 @@ export function BookingFlow(props: {
 
   const liveMsg = step === 3 && selectedSlot
     ? `Selected ${fmtDay(selectedSlot.start, displayTz)} at ${fmtTime(selectedSlot.start, displayTz)}. Enter your details.`
-    : step === 4 ? "Your appointment is confirmed." : "";
+    : step === 4 ? (result?.requested ? "Request sent. Your appointment is not confirmed yet: it's waiting for your planner's approval." : "Your appointment is confirmed.") : "";
 
   if (step === 4 && result && opt) {
     return (
@@ -331,7 +335,7 @@ export function BookingFlow(props: {
     </Button>
   ) : (
     <Button key="submit" type="submit" form="bk-form" className="h-11 w-full" disabled={submitting}>
-      {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Booking…</> : <><Check className="h-4 w-4" /> Confirm booking</>}
+      {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending…</> : <><Check className="h-4 w-4" /> {submitLabel}</>}
     </Button>
   );
 
@@ -473,8 +477,14 @@ export function BookingFlow(props: {
                   </div>
                 ) : null}
 
+                {asks ? (
+                  <div className="mt-6 flex items-start gap-3 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+                    <Hourglass className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <p><strong>Your planner approves every appointment.</strong> This sends a request to {host ? host.split(",")[0] : "your planner"}. It isn&rsquo;t confirmed until it&rsquo;s approved, and we&rsquo;ll let you know as soon as it is.</p>
+                  </div>
+                ) : null}
                 <Button type="submit" className="mt-6 hidden h-12 w-full text-base lg:inline-flex" disabled={submitting}>
-                  {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Booking your time…</> : <><Check className="h-4 w-4" /> Confirm booking</>}
+                  {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending your request…</> : <><Check className="h-4 w-4" /> {submitLabel}</>}
                 </Button>
                 <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
                   <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> Free and no obligation. Your details go only to {host ? host.split(",")[0] : "your planner"} and the SIG team.
@@ -1038,17 +1048,28 @@ function Success(p: {
       <div className="relative border-b bg-gradient-to-b from-brand-gold/10 to-transparent px-6 pb-8 pt-10 text-center sm:px-10">
         <div className="relative mx-auto h-16 w-16">
           <span aria-hidden className="sig-book-ring absolute inset-0 rounded-full bg-brand-gold/40" />
-          <span className="sig-book-pop relative flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-4 ring-brand-gold/30">
-            <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <span className={cn("sig-book-pop relative flex h-16 w-16 items-center justify-center rounded-full shadow-lg ring-4", requested ? "bg-amber-500 text-white shadow-amber-500/25 ring-amber-500/30" : "bg-primary text-primary-foreground shadow-primary/25 ring-brand-gold/30")}>
+            {requested ? <Hourglass className="h-8 w-8" aria-hidden /> : <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path className="sig-book-draw" d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
+            </svg>}
           </span>
         </div>
-        <h2 ref={p.headingRef} tabIndex={-1} className="mt-6 font-serif text-3xl outline-none sm:text-4xl">{requested ? <>Request sent{first ? `, ${first}` : ""}</> : <>You’re booked{first ? `, ${first}` : ""}!</>}</h2>
+        {requested ? (
+          <p className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-amber-900 dark:text-amber-200">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-amber-500" /> Status: Waiting for approval
+          </p>
+        ) : null}
+        <h2 ref={p.headingRef} tabIndex={-1} className={cn("font-serif text-3xl outline-none sm:text-4xl", requested ? "mt-3" : "mt-6")}>{requested ? <>Request sent{first ? `, ${first}` : ""}</> : <>You’re booked{first ? `, ${first}` : ""}!</>}</h2>
         <p className="mt-2 text-muted-foreground">
           {p.opt.name} with {hostShort} · {fmtDay(p.result.start, p.tz)} · {fmtTime(p.result.start, p.tz)} – {fmtTime(p.result.end, p.tz)}{" "}
           <span className="whitespace-nowrap">({tzName(p.tz)})</span>
         </p>
+        {requested ? (
+          <div role="note" className="mx-auto mt-4 max-w-lg rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-left text-sm text-amber-900 dark:text-amber-200">
+            <p className="font-semibold">Your appointment is not confirmed yet.</p>
+            <p className="mt-1">Every appointment must be approved by your financial planner, {hostShort}. We&rsquo;re holding this time for you, and we&rsquo;ll {p.result.notify.email ? "email" : p.result.notify.sms ? "text" : "contact"} you as soon as it&rsquo;s approved.</p>
+          </div>
+        ) : null}
         {p.result.message ? <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">{p.result.message}</p> : null}
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
           <Button asChild className="h-11 px-5">

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Mail, Phone } from "lucide-react";
+import { ApprovalChip } from "@/components/client/approval-chip";
 import { Button } from "@/components/ui/button";
 import { makeRequest } from "@/lib/dashboard/requests";
 import { categoryLabel } from "@/lib/client/files";
@@ -74,10 +75,12 @@ function Meeting({ def }: WidgetProps) {
     <WidgetShell icon={CalendarClock} title={def.title} href="/client/appointments" hrefLabel="All">
       <Body d={d}>{(m) => m ? (
         <div className="space-y-1 pt-1 text-base">
+          <ApprovalChip m={m} className="mb-1" />
           <p className="font-serif text-2xl leading-snug">{new Date(m.start).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: m.timezone })}</p>
           <p className="text-lg font-semibold">{new Date(m.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: m.timezone, timeZoneName: "short" })}</p>
           <p>{m.name} with {m.host}</p>
           <p className="text-sm text-muted-foreground">{m.where}</p>
+          {m.status === "pending" ? <p className="text-sm text-muted-foreground">Not confirmed until your planner approves it.</p> : null}
         </div>
       ) : (
         <div className="space-y-3 pt-1"><p className="text-base text-muted-foreground">No meeting booked yet.</p><Button asChild className="h-11 text-base"><Link href={BOOK}>Book a meeting</Link></Button></div>

@@ -348,7 +348,7 @@ function TypeEditor({ draft, onChange, onSave, onClose, staffOpts, isAdmin }: {
 }) {
   const [busy, setBusy] = React.useState(false);
   const set = <K extends keyof BookingType>(k: K, v: BookingType[K]) => onChange({ ...draft, [k]: v });
-  async function submit() { setBusy(true); try { await onSave(draft); } finally { setBusy(false); } }
+  async function submit() { setBusy(true); try { await onSave({ ...draft, requires_approval: draft.requires_approval ?? true }); } finally { setBusy(false); } }
   return (
     <Modal title={draft.id ? "Edit booking page" : "New booking page"} onClose={onClose}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -376,9 +376,9 @@ function TypeEditor({ draft, onChange, onSave, onClose, staffOpts, isAdmin }: {
         <div className="flex flex-wrap gap-4 sm:col-span-2">
           <Toggle checked={draft.is_active ?? true} onChange={(v) => set("is_active", v)} label="Active" />
           <Toggle checked={draft.is_public ?? true} onChange={(v) => set("is_public", v)} label="Public booking page" />
-          <Toggle checked={draft.requires_approval ?? false} onChange={(v) => set("requires_approval", v)} label="Requires approval" />
+          <Toggle checked={draft.requires_approval ?? true} onChange={(v) => set("requires_approval", v)} label="Requires approval" />
         </div>
-        {draft.requires_approval ? (
+        {(draft.requires_approval ?? true) ? (
           <p className="text-xs text-muted-foreground sm:col-span-2">New bookings arrive as requests. The time is held (tentative in Outlook) until the planner accepts, declines or proposes another time under My appointments → Requests.</p>
         ) : null}
         <div className="sm:col-span-2"><QuestionsEditor value={(draft.questions as IntakeQuestion[]) ?? []} onChange={(q) => set("questions", q)} /></div>

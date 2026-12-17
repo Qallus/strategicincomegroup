@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       : null;
     if (!later) throw new ClientApiError("Unknown action.", 400);
     after(() => later().catch((e) => console.error("[client meetings] notify", e instanceof Error ? e.message : e)));
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, ...("status" in later ? { status: later.status } : {}) });
   } catch (e) {
     if (e instanceof SlotTakenError) return NextResponse.json({ error: "That time isn't open any more. Please pick another.", taken: true }, { status: 409 });
     return clientError(e);

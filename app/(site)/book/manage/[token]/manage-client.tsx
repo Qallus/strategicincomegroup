@@ -193,7 +193,7 @@ export function ManageClient(props: {
         ) : null}
         {requested && !past ? (
           <Banner tone="gold" icon={Info}>
-            Waiting for {hostShort.split(" ")[0]} to confirm. We’re holding this time for you{b.notify_email ? " and will email you once it’s accepted" : ""}.
+            <strong>Status: Waiting for approval.</strong> This appointment is not confirmed yet. Every appointment must be approved by your financial planner, {hostShort.split(",")[0]}. We’re holding this time for you{b.notify_email ? " and will email you once it’s approved" : ""}.
           </Banner>
         ) : null}
         {past ? <Banner tone="muted" icon={Info}>This appointment has passed. Want to meet again? <Link href={`/book/${type.slug}`} className="font-medium text-primary underline-offset-2 hover:underline">Book another</Link>.</Banner> : null}

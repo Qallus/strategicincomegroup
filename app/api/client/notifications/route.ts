@@ -5,15 +5,15 @@ import { notReady } from "@/lib/client/documents";
 import { ClientApiError, clientError, requireClient } from "@/lib/client/guard";
 import { pagesOff } from "@/lib/client/layouts";
 import { unreadForClient } from "@/lib/client/messages";
-import { readNotices, setEmailAlerts, unreadNotices } from "@/lib/client/notices";
+import { bellState, readNotices, setEmailAlerts } from "@/lib/client/notices";
 
 // The bell count, "mark all read" and the email choice.
 export async function GET() {
   try {
     const me = await requireClient();
     const off = await pagesOff();
-    const [unread, messages] = await Promise.all([unreadNotices(me.contactId), off.includes("messages") ? 0 : unreadForClient(me.contactId, me.profileId)]);
-    return NextResponse.json({ unread, messages }, { headers: { "cache-control": "no-store" } });
+    const [bell, messages] = await Promise.all([bellState(me.contactId), off.includes("messages") ? 0 : unreadForClient(me.contactId, me.profileId)]);
+    return NextResponse.json({ ...bell, pending: off.includes("appointments") ? 0 : bell.pending, messages }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return clientError(e);
   }

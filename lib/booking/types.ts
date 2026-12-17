@@ -132,6 +132,8 @@ export type Booking = {
   rescheduled_at?: string | null;
   cancelled_at?: string | null;
   cancelled_by?: "client" | "staff" | null;
+  /** The planner turned down this request (202612170100). */
+  declined_at?: string | null;
   ics_sequence?: number;
   // Portal client (202612030340)
   contact_id?: string | null;

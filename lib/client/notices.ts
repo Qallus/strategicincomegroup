@@ -7,8 +7,9 @@ import { sendSms } from "@/lib/twilio/sms";
 import type { ClientIdentity } from "./access";
 import { db, ok } from "./admin";
 import { alertChoices, textState } from "./alerts";
-import { choiceOn } from "./alert-topics";
+import { choiceOn, type ChoiceTopic } from "./alert-topics";
 import { notReady } from "./documents";
+import { toneOfNotice, worstTone, type BellTone } from "./appointment-status";
 import type { ClientNotice } from "./types";
 
 // Alerts for clients: the bell, an email and their devices. They never say what a message,
@@ -19,8 +20,16 @@ const KINDS = {
   document: { title: "SIG shared a file with you", href: "/client/documents" },
   task: { title: "SIG has a new to-do for you", href: "/client/tasks" },
   profile: { title: "SIG answered your change request", href: "/client/profile" },
+  // Appointment status. The booking's own email and text carry the details, so these only
+  // light the bell and the client's devices.
+  appointment_pending: { title: "Your appointment request is waiting for your planner's approval", href: "/client/appointments" },
+  appointment_confirmed: { title: "Your appointment is approved and confirmed", href: "/client/appointments" },
+  appointment_declined: { title: "Your planner couldn't approve that time. Please pick another.", href: "/client/appointments" },
 } as const;
 export type NoticeKind = keyof typeof KINDS;
+const APPOINTMENT_KINDS: string[] = ["appointment_pending", "appointment_confirmed", "appointment_declined"];
+/** Alert choices are made per topic; every appointment status shares one. */
+const topicOf = (kind: NoticeKind) => (APPOINTMENT_KINDS.includes(kind) ? "appointment" : kind) as ChoiceTopic;
 /** Texts only go out 8 am to 8 pm, Arizona time. */
 const textHours = () => {
   const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Phoenix" }).format(new Date()));
@@ -39,16 +48,18 @@ export async function tellClient(contactId: string, kind: NoticeKind) {
     const k = KINDS[kind];
     const since = new Date(Date.now() - EMAIL_GAP).toISOString();
     const choices = (await alertChoices(contactId)) ?? {};
-    const bell = choiceOn(choices, "bell", kind);
+    const topic = topicOf(kind);
+    const bell = choiceOn(choices, "bell", topic);
     const [row, recent, prefs, c] = await Promise.all([
       db().from("client_notifications").insert({ contact_id: contactId, type: kind, title: k.title, href: k.href, ...(bell ? {} : { hidden: true, read_at: new Date().toISOString() }) }).select("id").single().then(ok),
       db().from("client_notifications").select("id", { count: "exact", head: true }).eq("contact_id", contactId).eq("type", kind).gte("emailed_at", since),
       db().from("client_alert_prefs").select("email").eq("contact_id", contactId).maybeSingle().then(ok),
       db().from("contacts").select("first_name,email").eq("id", contactId).single().then(ok),
     ]);
-    if (choiceOn(choices, "push", kind)) await sendPushToUser(a.profile_id, { title: "Strategic Income Group", body: k.title, url: k.href, tag: `client-${kind}` }).catch(() => 0);
-    if (set?.text_alerts === true && choiceOn(choices, "sms", kind) && textHours()) await textClient(contactId, kind, row!.id, since).catch((e) => console.error("[client alerts] text", e instanceof Error ? e.message : e));
-    if (recent.count || prefs?.email === false || !choiceOn(choices, "email", kind) || !c?.email) return;
+    if (choiceOn(choices, "push", topic)) await sendPushToUser(a.profile_id, { title: "Strategic Income Group", body: k.title, url: k.href, tag: `client-${kind}` }).catch(() => 0);
+    if (APPOINTMENT_KINDS.includes(kind)) return;
+    if (set?.text_alerts === true && choiceOn(choices, "sms", kind as ChoiceTopic) && textHours()) await textClient(contactId, kind, row!.id, since).catch((e) => console.error("[client alerts] text", e instanceof Error ? e.message : e));
+    if (recent.count || prefs?.email === false || !choiceOn(choices, "email", kind as ChoiceTopic) || !c?.email) return;
     const link = `${appUrl()}${k.href}`;
     const res = await sendSmtpEmail({
       to: c.email, subject: k.title,
@@ -78,13 +89,20 @@ export async function clientNotices(contactId: string): Promise<ClientNotice[] |
     if (notReady(error)) return null;
     throw error;
   }
-  return (data ?? []).filter((n) => !n.hidden).map((n) => ({ id: n.id, title: n.title, href: n.href, read: Boolean(n.read_at), at: n.created_at }));
+  return (data ?? []).filter((n) => !n.hidden).map((n) => ({ id: n.id, kind: n.type, title: n.title, href: n.href, read: Boolean(n.read_at), at: n.created_at }));
 }
 
-export async function unreadNotices(contactId: string) {
-  const { count, error } = await db().from("client_notifications").select("id", { count: "exact", head: true }).eq("contact_id", contactId).is("read_at", null);
-  if (error && !notReady(error)) throw error;
-  return count ?? 0;
+/** The bell: how many unread, and its color (the most urgent unread item). Plus the meetings
+ *  still waiting for the planner's approval, for the Appointments menu badge. */
+export async function bellState(contactId: string): Promise<{ unread: number; tone: BellTone; pending: number }> {
+  const [notes, waiting] = await Promise.all([
+    db().from("client_notifications").select("type").eq("contact_id", contactId).is("read_at", null).limit(200),
+    db().from("bookings").select("id", { count: "exact", head: true }).eq("contact_id", contactId).eq("status", "pending").gt("end_at", new Date().toISOString()),
+  ]);
+  if (notes.error && !notReady(notes.error)) throw notes.error;
+  if (waiting.error) throw waiting.error;
+  const rows = notes.data ?? [];
+  return { unread: rows.length, tone: worstTone(rows.map((r) => toneOfNotice(r.type as string))), pending: waiting.count ?? 0 };
 }
 
 export async function readNotices(me: ClientIdentity, kind?: NoticeKind) {

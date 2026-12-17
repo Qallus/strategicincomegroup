@@ -116,7 +116,25 @@ async function resolvePlanner(sb: Admin, type: BookingType): Promise<PlannerCont
 
 // ── Email ─────────────────────────────────────────────────────────────────────
 
-export function emailShell(opts: { preheader: string; heading: string; intro: string; rows: [string, string][]; body?: string; cta?: { label: string; href: string } | null; footer: string }) {
+/** The appointment's approval state, shown as a colored box at the top of client emails. */
+export type ApprovalBadge = { tone: "pending" | "approved" | "declined"; label: string; note: string };
+const BADGE = {
+  pending: { bg: "#fdf6e7", border: "#e3c27a", dot: "#b7791f", text: "#7a4d06" },
+  approved: { bg: "#ecf7ef", border: "#9fd3ad", dot: "#2f855a", text: "#1f5135" },
+  declined: { bg: "#fdeeee", border: "#eeb0b0", dot: "#c53030", text: "#7f1d1d" },
+} as const;
+function badgeHtml(b: ApprovalBadge) {
+  const c = BADGE[b.tone];
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:${c.bg};border:1px solid ${c.border};border-radius:10px"><tr><td style="padding:12px 14px">
+<div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:${c.text}"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c.dot};margin-right:6px;vertical-align:middle"></span>Status: ${esc(b.label)}</div>
+<div style="margin-top:6px;color:${c.text};font-size:14px;line-height:1.55">${esc(b.note)}</div>
+</td></tr></table>`;
+}
+/** What a pending request means, in the same words everywhere. */
+export const APPROVAL_NOTE = (hostShort: string) =>
+  `Your appointment is not confirmed yet. Every appointment must be approved by your financial planner, ${hostShort}. We'll let you know as soon as it's approved.`;
+
+export function emailShell(opts: { preheader: string; heading: string; intro: string; rows: [string, string][]; body?: string; cta?: { label: string; href: string } | null; footer: string; status?: ApprovalBadge | null }) {
   const rows = opts.rows
     .filter(([, v]) => v)
     .map(
@@ -133,6 +151,7 @@ export function emailShell(opts: { preheader: string; heading: string; intro: st
 <div style="color:#ffffff;font-family:Georgia,serif;font-size:24px;line-height:1.25;margin-top:6px">${esc(opts.heading)}</div>
 </td></tr>
 <tr><td style="padding:26px 28px 8px">
+${opts.status ? badgeHtml(opts.status) : ""}
 <p style="margin:0 0 16px;color:#1f2937;font-size:15px;line-height:1.6">${esc(opts.intro)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee9df;border-bottom:1px solid #eee9df;margin:4px 0 18px">${rows}</table>
 ${opts.body ?? ""}
@@ -146,7 +165,7 @@ async function sendClientEmail(b: Booking, type: BookingType, planner: PlannerCo
   const when = fmtWhen(b.start_at, b.timezone);
   if (b.status === "pending") return sendRequestReceivedEmail(b, type, planner, manageUrl);
   const subject = `Confirmed: ${type.name} with ${planner.name} — ${fmtShort(b.start_at, b.timezone)}`;
-  const intro = `Hi ${firstName(b.invitee_name)}, you're all set. We've saved your time with ${planner.name} and look forward to meeting you.`;
+  const intro = `Hi ${firstName(b.invitee_name)}, you're all set. Your appointment with ${planner.name} is approved and confirmed, and we look forward to meeting you.`;
   const rows: [string, string][] = [
     ["When", `${when} (${tzLabel(b.timezone)})`],
     ["With", planner.name],
@@ -163,7 +182,7 @@ async function sendClientEmail(b: Booking, type: BookingType, planner: PlannerCo
     ? `A calendar invite (.ics) is attached. Need to reschedule or cancel? <a href="${esc(manageUrl)}" style="color:#1b2f6e">Manage your appointment</a> any time, or call <a href="${CONTACT.phoneHref}" style="color:#1b2f6e">${CONTACT.phone}</a>.<br/>Strategic Income Group · <a href="${siteUrl()}" style="color:#1b2f6e">strategicincomegroup.com</a>`
     : `A calendar invite (.ics) is attached. Need to reschedule? Reply to this email or call <a href="${CONTACT.phoneHref}" style="color:#1b2f6e">${CONTACT.phone}</a>.<br/>Strategic Income Group · <a href="${siteUrl()}" style="color:#1b2f6e">strategicincomegroup.com</a>`;
   const text = [
-    intro, "",
+    "STATUS: APPROVED AND CONFIRMED", "", intro, "",
     ...rows.map(([k, v]) => `${k}: ${v}`), "",
     `Add to Google Calendar: ${googleCalendarUrl(cal)}`,
     ...(manageUrl ? [`Reschedule or cancel: ${manageUrl}`, `Questions? Call ${CONTACT.phone}.`] : [`Need to reschedule? Reply to this email or call ${CONTACT.phone}.`]),
@@ -172,7 +191,8 @@ async function sendClientEmail(b: Booking, type: BookingType, planner: PlannerCo
     to: b.invitee_email!,
     subject,
     html: emailShell({
-      preheader: `${when} with ${planner.name}`, heading: "You're booked", intro, rows, body,
+      preheader: `Approved: ${when} with ${planner.name}`, heading: "You're confirmed", intro, rows, body,
+      status: { tone: "approved", label: "Approved and confirmed", note: `${planner.name.split(",")[0]} approved your appointment. It's on the calendar.` },
       cta: manageUrl ? { label: "Manage your appointment", href: manageUrl } : { label: "Add to Google Calendar", href: googleCalendarUrl(cal) },
       footer,
     }),
@@ -186,23 +206,32 @@ async function sendClientEmail(b: Booking, type: BookingType, planner: PlannerCo
 async function sendRequestReceivedEmail(b: Booking, type: BookingType, planner: PlannerContact, manageUrl?: string | null) {
   const when = fmtWhen(b.start_at, b.timezone);
   const hostShort = planner.name.split(",")[0];
-  const intro = `Hi ${firstName(b.invitee_name)}, thanks for your request. ${hostShort} will review it and you'll get a confirmation by email as soon as it's accepted. We're holding this time for you until then.`;
+  const intro = `Hi ${firstName(b.invitee_name)}, thanks for your request. We're holding this time for you while ${hostShort} reviews it. Please don't treat it as confirmed until you hear back from us.`;
+  const note = APPROVAL_NOTE(hostShort);
   const rows: [string, string][] = [
+    ["Status", "Waiting for approval"],
     ["Requested", `${when} (${tzLabel(b.timezone)})`],
     ["With", planner.name],
     ["Where", locationText(b, type.office)],
     ["Reference", b.reference],
   ];
+  const body = `<p style="margin:0 0 6px;color:#0f172a;font-size:14px;font-weight:700">What happens next</p>
+<ol style="margin:0 0 4px;padding-left:18px;color:#374151;font-size:14px;line-height:1.7">
+<li>${esc(hostShort)} reviews your request.</li>
+<li>You get a confirmation${b.notify_email !== false ? " email with a calendar invite" : ""} once it's approved.</li>
+<li>If that time doesn't work, we'll ask you to pick another one.</li>
+</ol>`;
   const footer = `${manageUrl ? `Need to change or withdraw your request? <a href="${esc(manageUrl)}" style="color:#1b2f6e">Manage your request</a>, or` : "Questions?"} call <a href="${CONTACT.phoneHref}" style="color:#1b2f6e">${CONTACT.phone}</a>.<br/>Strategic Income Group · <a href="${siteUrl()}" style="color:#1b2f6e">strategicincomegroup.com</a>`;
   return sendSmtpEmail({
     to: b.invitee_email!,
-    subject: `Request received: ${type.name} with ${hostShort} — ${fmtShort(b.start_at, b.timezone)}`,
+    subject: `Waiting for approval: ${type.name} with ${hostShort} — ${fmtShort(b.start_at, b.timezone)}`,
     html: emailShell({
-      preheader: `We'll confirm ${when} shortly`, heading: "Request received", intro, rows,
+      preheader: `Not confirmed yet: ${hostShort} must approve ${when}`, heading: "Request received", intro, rows, body,
+      status: { tone: "pending", label: "Waiting for approval", note },
       cta: manageUrl ? { label: "Manage your request", href: manageUrl } : null,
       footer,
     }),
-    text: [intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", manageUrl ? `Manage your request: ${manageUrl}` : "", `Questions? Call ${CONTACT.phone}.`].join("\n"),
+    text: ["STATUS: WAITING FOR APPROVAL", note, "", intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", manageUrl ? `Manage your request: ${manageUrl}` : "", `Questions? Call ${CONTACT.phone}.`].join("\n"),
     replyTo: planner.fallbackEmail ? undefined : planner.email ?? undefined,
   });
 }
@@ -362,7 +391,7 @@ export async function notifyBookingCreated({ booking: b, type, notify, consent, 
     await step("client_sms", async () => {
       if (!twilio) return "skipped";
       const body = b.status === "pending"
-        ? `Strategic Income Group: We received your request to meet ${planner.name.split(",")[0]} on ${fmtShort(b.start_at, b.timezone)} (${tzLabel(b.timezone)}). We'll confirm shortly. Ref ${b.reference}. Questions? ${CONTACT.phone}. Reply STOP to opt out, HELP for help.`
+        ? `Strategic Income Group: Request received, NOT confirmed yet. ${planner.name.split(",")[0]} must approve your appointment for ${fmtShort(b.start_at, b.timezone)} (${tzLabel(b.timezone)}). We'll text you once it's approved. Ref ${b.reference}. Questions? ${CONTACT.phone}. Reply STOP to opt out, HELP for help.`
         : `Strategic Income Group: You're booked with ${planner.name.split(",")[0]} for ${fmtShort(b.start_at, b.timezone)} (${tzLabel(b.timezone)}). Ref ${b.reference}. ${manageUrl ? `Reschedule or cancel: ${manageUrl} ` : ""}Questions? ${CONTACT.phone}. Reply STOP to opt out, HELP for help.`;
       let conversationId: string | undefined;
       try { conversationId = await getOrCreateConversation(clientPhone, b.invitee_name); } catch { conversationId = undefined; }
@@ -381,10 +410,22 @@ export async function notifyBookingCreated({ booking: b, type, notify, consent, 
     return "sent";
   });
   await step("dashboard", async () => { await notifyDashboard(sb, b, type, planner); return "sent"; });
+  await step("portal", () => tellPortal(b, b.status === "pending" ? "appointment_pending" : "appointment_confirmed"));
   await step("consent", async () => { await recordConsent(sb, b, notify, consent); return notify.email || notify.sms ? "recorded" : "none"; });
 
   await recordBookingNotifications(b.id, { ...sent, at: new Date().toISOString() });
   return sent;
+}
+
+// ── Client portal bell ────────────────────────────────────────────────────────
+
+/** A booking made from (or linked to) a client portal account also lights the client's bell.
+ *  Email and texts are left to the booking messages above, which follow the client's choices. */
+async function tellPortal(b: Booking, kind: "appointment_pending" | "appointment_confirmed" | "appointment_declined") {
+  if (!b.contact_id) return "no_portal";
+  const { tellClient } = await import("@/lib/client/notices");
+  await tellClient(b.contact_id, kind);
+  return "sent";
 }
 
 // ── Accepted request ──────────────────────────────────────────────────────────
@@ -412,7 +453,7 @@ export async function notifyBookingAccepted({ booking: b, type, manageUrl }: { b
         try { conversationId = await getOrCreateConversation(clientPhone, b.invitee_name); } catch { conversationId = undefined; }
         await sendSms({
           to: clientPhone, conversationId,
-          body: `Strategic Income Group: Confirmed! You're booked with ${planner.name.split(",")[0]} for ${fmtShort(b.start_at, b.timezone)} (${tzLabel(b.timezone)}). Ref ${b.reference}.${manageUrl ? ` Manage: ${manageUrl}` : ""} Reply STOP to opt out.`,
+          body: `Strategic Income Group: Approved! Your appointment is confirmed with ${planner.name.split(",")[0]} for ${fmtShort(b.start_at, b.timezone)} (${tzLabel(b.timezone)}). Ref ${b.reference}.${manageUrl ? ` Manage: ${manageUrl}` : ""} Reply STOP to opt out.`,
         });
         sent.client_sms = "sent";
       } else sent.client_sms = "skipped";
@@ -421,6 +462,7 @@ export async function notifyBookingAccepted({ booking: b, type, manageUrl }: { b
     sent.client_sms = "failed";
     console.error(`[booking-notify] accepted text failed for ${b.reference}:`, e instanceof Error ? e.message : e);
   }
+  sent.portal = await tellPortal(b, "appointment_confirmed").catch(() => "failed");
   return sent;
 }
 
@@ -496,7 +538,9 @@ export async function notifyBookingChanged(input: BookingChangeInput): Promise<R
       const rows: [string, string][] = cancelled
         ? [["Was", `${when} (${tzLabel(b.timezone)})`], ["With", planner.name], ["Reference", b.reference], ["Reason", reason ?? ""]]
         : [["New time", `${when} (${tzLabel(b.timezone)})`], ["Was", wasWhen ?? ""], ["With", planner.name], ["Where", locationText(b, type.office)], ["Reference", b.reference]];
-      const footer = cancelled
+      const footer = declined
+        ? `Want to find another time? <a href="${esc(bookAgain)}" style="color:#1b2f6e">Pick a new time</a> or call <a href="${CONTACT.phoneHref}" style="color:#1b2f6e">${CONTACT.phone}</a>.`
+        : cancelled
         ? `The attached file removes it from your calendar. Want to find another time? <a href="${esc(bookAgain)}" style="color:#1b2f6e">Book again</a> or call <a href="${CONTACT.phoneHref}" style="color:#1b2f6e">${CONTACT.phone}</a>.`
         : `The attached invite updates your calendar.${manageUrl ? ` Need another change? <a href="${esc(manageUrl)}" style="color:#1b2f6e">Manage your appointment</a>, or` : " Questions?"} call <a href="${CONTACT.phoneHref}" style="color:#1b2f6e">${CONTACT.phone}</a>.`;
       const res = await sendSmtpEmail({
@@ -506,6 +550,7 @@ export async function notifyBookingChanged(input: BookingChangeInput): Promise<R
           preheader: declined ? `That time isn't available` : cancelled ? `Your appointment on ${when} is cancelled` : `New time: ${when}`,
           heading: declined ? "Let's find another time" : cancelled ? "Appointment cancelled" : "Your new time",
           intro, rows,
+          status: declined ? { tone: "declined", label: "Not approved", note: `${hostShort} couldn't approve this time. Please pick another time that works for you.` } : null,
           cta: cancelled ? { label: "Book another time", href: bookAgain } : manageUrl ? { label: "Manage your appointment", href: manageUrl } : null,
           footer,
         }),
@@ -523,7 +568,7 @@ export async function notifyBookingChanged(input: BookingChangeInput): Promise<R
     await step("client_sms", async () => {
       if (!twilio) return "skipped";
       const body = declined
-        ? `Strategic Income Group: ${hostShort} isn't available at the time you requested (${fmtShort(b.start_at, b.timezone)}). Please pick another time: ${bookAgain} or call ${CONTACT.phone}. Reply STOP to opt out.`
+        ? `Strategic Income Group: Not approved. ${hostShort} isn't available at the time you requested (${fmtShort(b.start_at, b.timezone)}). Please pick another time: ${bookAgain} or call ${CONTACT.phone}. Reply STOP to opt out.`
         : cancelled
         ? `Strategic Income Group: Your ${type.name} on ${fmtShort(b.start_at, b.timezone)} is cancelled. Ref ${b.reference}. Book again: ${bookAgain} or call ${CONTACT.phone}. Reply STOP to opt out.`
         : `Strategic Income Group: Your appointment with ${hostShort} is now ${fmtShort(b.start_at, b.timezone)} (${tzLabel(b.timezone)}). Ref ${b.reference}.${manageUrl ? ` Manage: ${manageUrl}` : ""} Reply STOP to opt out.`;
@@ -601,6 +646,8 @@ export async function notifyBookingChanged(input: BookingChangeInput): Promise<R
     }
     return "sent";
   });
+
+  if (declined) await step("portal", () => tellPortal(b, "appointment_declined"));
 
   const prior = (b.notifications_sent ?? {}) as Record<string, unknown>;
   await recordBookingNotifications(b.id, { ...prior, [kind]: { ...sent, by, at: new Date().toISOString() } });
